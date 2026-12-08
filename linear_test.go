@@ -37,6 +37,7 @@ var pathologicalUnits = map[string]string{
 	"quote lines":          "> <b>\n",
 	"nested quotes":        ">>>>>>>>>> ~~a\n",
 	"search lines":         "a 検索 x\n",
+	"CR lines":             "a\r",
 	"emoji codes":          ":a:b",
 	"mentions":             "@a.@",
 	"mixed":                "<b>**~~$[x [<small><i>\\[`<plain>\\(",
@@ -143,6 +144,12 @@ func TestParse_TimeGrowsLinearly(t *testing.T) {
 		t1, t4 := parseTime(small), parseTime(large)
 		assert.Less(t, float64(t4), 8*float64(t1), "%s: %v -> %v", name, t1, t4)
 	}
+	// 行ごとに末尾まで探す走査は仕事量に数えない(IndexAnyなど)ので、時間で見る。
+	// 走査は速いので、2乗が見えるよう長めにする
+	small, large := fill("", pathologicalUnits["CR lines"], 64<<10), fill("", pathologicalUnits["CR lines"], 256<<10)
+	Parse(small)
+	t1, t4 := parseTime(small), parseTime(large)
+	assert.Less(t, float64(t4), 8*float64(t1), "CR lines: %v -> %v", t1, t4)
 }
 
 // TestFill checks the helper the size comparisons depend on: it must produce

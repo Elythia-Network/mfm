@@ -62,7 +62,7 @@ func unicodeEmojiLen(s string) int {
 	first, _ := utf8.DecodeRuneInString(s)
 	// 先頭の文字で始まる選択肢が無ければ正規表現を動かさない。本文の大半
 	// (ASCIIの英数字やかな・漢字)はここで返る。
-	if s == "" || !unicode.Is(emojiFirstRunes, first) {
+	if s == "" || !isEmojiFirst(first) {
 		return 0
 	}
 	lookaheadOK := !emojiHasLookahead || runeAt(s, emojiLookaheadOffset) != emojiLookaheadRune
@@ -310,4 +310,28 @@ func (s *state) tryUnicodeEmoji() *Node {
 		return Text(rest[:n])
 	}
 	return withProp(NodeUnicodeEmoji, "emoji", rest[:n])
+}
+
+// emojiFirstBMP is emojiFirstRunes as a bitmap over the BMP.
+//
+// unicode.Isは範囲の表を二分探索するので、本文の1文字ごとに引くと解析の時間の
+// 数%を占めていた。BMPの文字は表を1回引くだけにする。
+//
+// 表は範囲の一覧(R16)を直接なぞって作る。全ての文字をunicode.Isで引くと、
+// importするだけで起動のたびに6万回あまりの二分探索がかかる。
+var emojiFirstBMP = func() (t [0x10000 / 64]uint64) {
+	for _, rg := range emojiFirstRunes.R16 {
+		for r := rune(rg.Lo); r <= rune(rg.Hi); r += rune(rg.Stride) {
+			t[r/64] |= 1 << (r % 64)
+		}
+	}
+	return t
+}()
+
+// isEmojiFirst reports whether an emoji can start with r.
+func isEmojiFirst(r rune) bool {
+	if r >= 0 && r < 0x10000 {
+		return emojiFirstBMP[r/64]&(1<<(r%64)) != 0
+	}
+	return unicode.Is(emojiFirstRunes, r)
 }

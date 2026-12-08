@@ -392,6 +392,12 @@ func (s *state) trySearch() *Node {
 	// queryを止めるが、先頭でそれが読める行(`検索`だけの行)は1文字目を
 	// 読んだ後にボタンの後ろの区切りが無いので、1文字読んでから確かめても同じ
 	start := s.pos
+	// 行末にボタンが無い行は、1文字ずつ探しても必ず失敗する。そのときは探すのと同じく
+	// 行の長さを仕事量に数えて、探さずに返す(本文の大半の行はここで返る)
+	if e := lineEndFrom(s.src, start); searchGuard && !s.searchMayEndAt(start, e) {
+		s.budget.used += e - start
+		return nil
+	}
 	i := start
 	for i < len(s.src) && s.src[i] != '\n' && s.src[i] != '\r' {
 		_, size := utf8.DecodeRuneInString(s.src[i:])
@@ -407,6 +413,41 @@ func (s *state) trySearch() *Node {
 	}
 	s.budget.used += i - start
 	return nil
+}
+
+// searchGuard enables the line-end check of trySearch. Tests turn it off to
+// compare with searching the whole line.
+var searchGuard = true
+
+// lineEndFrom returns the position of the first CR or LF at or after pos, or
+// len(src) when there is none.
+//
+// \nと\rを別々に探すと、片方が行の先に無いとき末尾まで読んでしまい(CRだけで
+// 改行した本文など)、行の数だけ繰り返すと入力長の2乗になる。最初の改行で止める。
+func lineEndFrom(src string, pos int) int {
+	if k := strings.IndexAny(src[pos:], "\r\n"); k >= 0 {
+		return pos + k
+	}
+	return len(src)
+}
+
+// searchMayEndAt reports whether a separator and a search button can end the
+// line that starts at start and ends at e, after at least one character of
+// query. trySearch finds nothing on a line where it is false.
+//
+// ボタンは行末で終わるので、区切り(1バイトか、U+3000の3バイト)とボタン(`検索`と
+// `search`は6バイト、括弧付きは8バイト)の長さから、区切りの位置は行末の7・9・11
+// バイト前のどれかに限られる。
+func (s *state) searchMayEndAt(start, e int) bool {
+	for _, back := range [...]int{7, 9, 11} {
+		// ボタンの後ろの行末は、この行の行末eしかない
+		if i := e - back; i > start {
+			if _, ok := s.searchButtonAt(i); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // searchButtonAt reports whether a space, a search button and the line end

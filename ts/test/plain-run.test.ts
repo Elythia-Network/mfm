@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { emojiFirstUnits, emojiRegex } from '../src/emoji-regex.gen.js';
-import { DEFAULT_NEST_LIMIT, mergeText, newState, plainRunChars, plainRunEnd, plainRuns } from '../src/internal/parser.js';
+import { DEFAULT_NEST_LIMIT, lineEndFrom, mergeText, newState, plainRunChars, plainRunEnd, plainRuns, searchGuard } from '../src/internal/parser.js';
 import type { State } from '../src/internal/parser.js';
 import { codeUnits, fragments, prng, stressUnits } from './helpers.js';
 import { fixtureNames, loadFixture } from './fixtures.js';
@@ -14,8 +14,10 @@ interface RunResult { tree: string; work: number }
  * given replace the work budget and the memo storage bound.
  */
 function parseForRuns(input: string, simple: boolean, nestLimit: number, runs: boolean, workLimit?: number, memLimit?: number): [RunResult, number] {
-	const saved = plainRuns.enabled;
+	// 地の文のまとめ読みと検索の前判定を一緒に切り替える
+	const saved = [plainRuns.enabled, searchGuard.enabled];
 	plainRuns.enabled = runs;
+	searchGuard.enabled = runs;
 	try {
 		const state = newState(input, simple, nestLimit);
 		if (workLimit !== undefined) state.budget.limit = workLimit;
@@ -23,7 +25,7 @@ function parseForRuns(input: string, simple: boolean, nestLimit: number, runs: b
 		const nodes = state.parseNodes(false);
 		return [{ tree: JSON.stringify(mergeText(nodes)), work: state.budget.used }, nodes.length];
 	} finally {
-		plainRuns.enabled = saved;
+		[plainRuns.enabled, searchGuard.enabled] = saved;
 	}
 }
 
@@ -32,6 +34,7 @@ const runFragments: readonly string[] = [
 	...fragments,
 	'abc', 'xyz', 'h', 'ht', 'ttp', '?', '2', '9', '0', '1⃣', '1️', '⃣', '♾️', '♾', '®', '‼', '〰', '日本語', 'ｱ',
 	'1a', 'a1', '"', '+', '|', '𠀀',
+	'[search]', 'SEARCH', 'Search', ' [search]', ' [検索]', '\u3000検索', '\tsearch', ' 検索\n', ' search\r\n', '検索 検索', '[検索',
 ];
 
 function corpus(): string[] {
@@ -235,4 +238,39 @@ test('the ASCII emoji starters are #, * and the digits', () => {
 	expect(String.fromCharCode(...ascii)).toBe('#*0123456789');
 	expect(plainRunEnd('a#', 0)).toBe(1);
 	expect(plainRunEnd('a*', 0)).toBe(1);
+});
+
+describe('the line-end check of trySearch', () => {
+	test.each([
+		['a 検索', true],
+		['a search', true],
+		['a SEARCH', true],
+		['a [検索]', true],
+		['a [Search]', true],
+		['a\u3000検索', true],
+		['a\tsearch', true],
+		['ab 検索', true],
+		['a 検索 ', false],
+		['a 検索x', false],
+		['a検索', false],
+		[' 検索', false],
+		['検索', false],
+		['a [検索', false],
+		['a 検索]', false],
+		['a 検索\nb', true],
+		['a b\nc 検索', false],
+		['a b\rc 検索', false],
+		['aaaaaaaaaaaa', false],
+	])('%j: %s', (input, want) => {
+		const s = newState(input, false, DEFAULT_NEST_LIMIT);
+		expect(s.searchMayEndAt(0, lineEndFrom(input, 0))).toBe(want);
+	});
+
+	test('lineEndFrom stops at the first CR or LF', () => {
+		expect(lineEndFrom('ab\ncd', 0)).toBe(2);
+		expect(lineEndFrom('ab\rcd\n', 0)).toBe(2);
+		expect(lineEndFrom('ab\r\ncd', 0)).toBe(2);
+		expect(lineEndFrom('abcd', 1)).toBe(4);
+		expect(lineEndFrom('a\nb\nc', 2)).toBe(3);
+	});
 });

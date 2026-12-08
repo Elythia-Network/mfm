@@ -68,4 +68,17 @@ describe.skipIf(process.env.MFM_SKIP_TIMING)('linear time', () => {
 		const t4 = parseTime(large);
 		expect(t4, `${t1}ms -> ${t4}ms`).toBeLessThan(8 * t1 + 1);
 	});
+
+	test('CR lines take linear time', () => {
+		// 行ごとに末尾まで探す走査は仕事量に数えないので、時間で見る(Go版と同じ)。
+		// 走査は速いので、2乗が見えるよう長めにする
+		const unit = stressUnits['CR lines'];
+		const small = fill('', unit, 64 << 10);
+		const large = fill('', unit, 256 << 10);
+		parse(small);
+		parse(large);
+		const t1 = parseTime(small);
+		const t4 = parseTime(large);
+		expect(t4, `${t1}ms -> ${t4}ms`).toBeLessThan(8 * t1 + 1);
+	});
 });
