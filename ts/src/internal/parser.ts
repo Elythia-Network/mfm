@@ -79,6 +79,58 @@ for (let c = 0; c < 0x80; c++) {
 	asciiText.push(TEXT(String.fromCharCode(c)));
 }
 
+/** Switches reading runs of plain text at once; tests turn it off to compare. */
+export const plainRuns = { enabled: true };
+
+// 構文の開きの先頭になり得るASCIIと改行。まとめるのは最上位だけなので、中身の閉じでは
+// 止めなくてよい(Go版のplainStop)。
+const plainStop = new Uint8Array(0x80);
+for (const c of '<*_`\\~$@#:[\r\n') {
+	plainStop[c.charCodeAt(0)] = 1;
+}
+
+/** The number of code points plainRunEnd read, set by each call. */
+export let plainRunChars = 0;
+
+/**
+ * Returns the end of the plain text starting at i, and sets plainRunChars to
+ * the number of code points in it. Like the Go version, it stops before the
+ * first character of a construct, a newline, the h of http, the ? of ?[, a
+ * digit followed by U+FE0F or U+20E3, and a code unit an emoji can start with.
+ *
+ * 数はコードポイントで数える(対になったサロゲートは1つ、対でないサロゲートも1つ)。
+ * Go版は入口で対でないサロゲートをU+FFFDの1文字にするので、数は揃う。
+ */
+export function plainRunEnd(src: string, i: number): number {
+	let chars = 0;
+	const len = src.length;
+	while (i < len) {
+		const c = src.charCodeAt(i);
+		if (c < 0x80) {
+			if (plainStop[c] === 1) break;
+			if (c === 0x68 && src.charCodeAt(i + 1) === 0x74) break; // h + t
+			if (c === 0x3f && src.charCodeAt(i + 1) === 0x5b) break; // ? + [
+			if (c >= 0x30 && c <= 0x39) {
+				const d = src.charCodeAt(i + 1);
+				if (d === 0xfe0f || d === 0x20e3) break;
+			}
+			i++;
+			chars++;
+			continue;
+		}
+		if (emojiFirst[c] === 1) break;
+		if (c >= 0xd800 && c <= 0xdbff && i + 1 < len) {
+			const d = src.charCodeAt(i + 1);
+			i += d >= 0xdc00 && d <= 0xdfff ? 2 : 1;
+		} else {
+			i++;
+		}
+		chars++;
+	}
+	plainRunChars = chars;
+	return i;
+}
+
 const LF = 0x0a;
 const CR = 0x0d;
 const TAB = 0x09;
@@ -306,7 +358,7 @@ export class State {
 			const n = this.tryPlainTag();
 			if (n !== null) return n;
 		}
-		return this.consumeChar();
+		return this.consumeText();
 	}
 
 	/**
@@ -395,7 +447,7 @@ export class State {
 			n = this.tryBlock(1, 1, false, this.trySearch);
 			if (n !== null) return n;
 		}
-		return this.consumeChar();
+		return this.consumeText();
 	}
 
 	/**
@@ -419,6 +471,32 @@ export class State {
 		}
 		this.advance(size);
 		return TEXT(this.src.slice(start, start + size));
+	}
+
+	/**
+	 * Reads the character at pos, where every construct has failed, as a text
+	 * node together with the plain text that follows it (plainRunEnd). Only at
+	 * the top level and in the simple parser, which use no memo.
+	 *
+	 * Go版のconsumeTextと同じ。まとめた分も1文字あたり2 (parseOneとadvanceの分)を
+	 * 数えるので、結果も仕事量も1文字ずつ読んだときと変わらない。
+	 */
+	consumeText(): MfmNode {
+		const start = this.pos;
+		const n = this.consumeChar();
+		if (!plainRuns.enabled || this.pos >= this.len || !this.simple && (this.depth !== 0 || this.inLink)) {
+			return n;
+		}
+		if (isNewline(this.src.charCodeAt(start))) {
+			return n;
+		}
+		const end = plainRunEnd(this.src, this.pos);
+		if (end === this.pos) {
+			return n;
+		}
+		this.budget.used += 2 * plainRunChars;
+		this.pos = end;
+		return TEXT(this.src.slice(start, end));
 	}
 
 	/** Parses nodes from pos up to end, a position scanEnd returned. */

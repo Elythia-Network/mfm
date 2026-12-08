@@ -37,6 +37,14 @@ func FuzzParse(f *testing.F) {
 				t.Fatalf("simple=%v: %v", simple, err)
 			}
 		}
+		// 地の文をまとめて読んでも、1文字ずつ読んだときと結果も仕事量も同じ
+		for _, simple := range []bool{false, true} {
+			on, _ := parseForRuns(t, in, simple, defaultNestLimit, -1, -1, true)
+			off, _ := parseForRuns(t, in, simple, defaultNestLimit, -1, -1, false)
+			if on != off {
+				t.Fatalf("simple=%v: plain runs change the result of %q: %+v != %+v", simple, in, on, off)
+			}
+		}
 		full := Parse(in)
 		if _, err := json.Marshal(full); err != nil {
 			t.Fatal(err)
