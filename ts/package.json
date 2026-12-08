@@ -1,6 +1,6 @@
 {
 	"name": "@elythia-network/mfm",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "An MFM (Misskey Flavored Markdown) parser with the API of mfm-js 0.26.0, in linear time and memory",
 	"license": "MIT",
 	"keywords": [
