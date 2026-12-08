@@ -11,7 +11,6 @@ package mfm
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -45,7 +44,7 @@ func ParseWithNestLimit(input string, nestLimit int) []*Node {
 	// panicする(`"> \xff"`など)。JSON由来の入力は置き換え済みだが、DBや
 	// プラグインから来る文字列まで保証できないので入口で揃える
 	input = strings.ToValidUTF8(input, "\uFFFD")
-	return nonNil(newStateWithLimit(input, false, nestLimit).parseNodes(true))
+	return nonNil(newStateWithLimit(input, false, nestLimit).parseTop())
 }
 
 // nonNil returns nodes, or an empty slice instead of nil.
@@ -72,7 +71,7 @@ func clampNestLimit(n int) int { return min(max(n, 0), MaxNestLimit) }
 // nil.
 func ParseSimple(input string) []*Node {
 	input = strings.ToValidUTF8(input, "\uFFFD")
-	return nonNil(newState(input, true).parseNodes(true))
+	return nonNil(newState(input, true).parseTop())
 }
 
 // state is the cursor of one parse over one source string. A quote body is
@@ -136,6 +135,13 @@ func (s *state) parseNodes(merge bool) []*Node {
 		return out
 	}
 	return mergeText(out)
+}
+
+// parseTop reads the whole source at the top level and joins adjacent text
+// nodes like parseNodes(true), reusing a text node that stands alone when the
+// parse made it for this position (mergeTopText).
+func (s *state) parseTop() []*Node {
+	return mergeTopText(s.parseNodes(false))
 }
 
 // parseOne reads one node at the current position with the parser mfm-js
@@ -265,8 +271,8 @@ func (s *state) tryAngleSyntax() *Node {
 // asciiText holds shared single-byte text nodes returned by consumeChar.
 //
 // 失敗した試行の中で読んだ1文字ずつのノードは大半が捨てられるので、ASCIIは
-// 共有して割り当てを省く。出力に出るテキストノードはmergeTextが必ず作り直す
-// ので、共有ノードが呼び出し側へ渡って書き換えられることは無い
+// 共有して割り当てを省く。出力に出るテキストノードはmergeText (最上位では
+// mergeTopText)が作り直すので、共有ノードが呼び出し側へ渡って書き換えられることは無い
 var asciiText [utf8.RuneSelf]*Node
 
 func init() {
@@ -353,7 +359,7 @@ func plainRunEnd(src string, i int) (int, int) {
 			continue
 		}
 		r, size := utf8.DecodeRuneInString(src[i:])
-		if unicode.Is(emojiFirstRunes, r) {
+		if isEmojiFirst(r) {
 			return i, chars
 		}
 		i += size
@@ -422,6 +428,43 @@ func mergeText(nodes []*Node) []*Node {
 		i = j
 	}
 	return out
+}
+
+// mergeTopText is mergeText for the nodes the top-level loop read: a text node
+// with no text node next to it is kept as it is instead of being copied,
+// unless it is one of the shared asciiText nodes.
+//
+// mergeTextは、メモが同じノードを複数の試行へ返すので、テキストを必ず作り直す。
+// 最上位(深さ0でリンクのラベルの外)はメモを使わず、そこで読んだテキストは
+// その位置のためだけに作ったものなので、共有のasciiTextでなければそのまま返してよい。
+// 作り直しの確保は、地の文の多い本文では解析の時間の大きな割合を占めていた。
+func mergeTopText(nodes []*Node) []*Node {
+	out := make([]*Node, 0, len(nodes))
+	for i := 0; i < len(nodes); {
+		if nodes[i].Type != NodeText {
+			out = append(out, nodes[i])
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(nodes) && nodes[j].Type == NodeText {
+			j++
+		}
+		if j == i+1 && !isSharedText(nodes[i]) {
+			out = append(out, nodes[i])
+		} else {
+			out = append(out, mergeText(nodes[i:j])...)
+		}
+		i = j
+	}
+	return out
+}
+
+// isSharedText reports whether n is one of the asciiText nodes consumeChar
+// shares between parses.
+func isSharedText(n *Node) bool {
+	t := n.textValue()
+	return len(t) == 1 && t[0] < utf8.RuneSelf && asciiText[t[0]] == n
 }
 
 // prefixAt reports whether src has prefix p at byte offset pos.

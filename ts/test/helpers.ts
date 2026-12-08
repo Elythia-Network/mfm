@@ -49,6 +49,7 @@ export const stressUnits: Record<string, string> = {
 	'quote lines': '> <b>\n',
 	'nested quotes': '>>>>>>>>>> ~~a\n',
 	'search lines': 'a 検索 x\n',
+	'CR lines': 'a\r',
 	'emoji codes': ':a:b',
 	'mentions': '@a.@',
 	'mixed': '<b>**~~$[x [<small><i>\\[`<plain>\\(',

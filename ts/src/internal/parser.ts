@@ -82,6 +82,22 @@ for (let c = 0; c < 0x80; c++) {
 /** Switches reading runs of plain text at once; tests turn it off to compare. */
 export const plainRuns = { enabled: true };
 
+/** Switches the line-end check of trySearch; tests turn it off to compare. */
+export const searchGuard = { enabled: true };
+
+/** Returns the position of the first CR or LF at or after pos, or src.length. */
+export function lineEndFrom(src: string, pos: number): number {
+	// indexOfで\nと\rを別々に探すと、片方が行の先に無いとき末尾まで読んでしまい、
+	// 行の数だけ繰り返すと入力長の2乗になる
+	let i = pos;
+	while (i < src.length) {
+		const c = src.charCodeAt(i);
+		if (c === 0x0a || c === 0x0d) break;
+		i++;
+	}
+	return i;
+}
+
 // 構文の開きの先頭になり得るASCIIと改行。まとめるのは最上位だけなので、中身の閉じでは
 // 止めなくてよい(Go版のplainStop)。
 const plainStop = new Uint8Array(0x80);
@@ -865,6 +881,15 @@ export class State {
 		if (!this.fullContext() || !this.atLineBegin()) return null;
 		const src = this.src;
 		const start = this.pos;
+		// 行末にボタンが無い行は、1文字ずつ探しても必ず失敗する。そのときは探すのと同じく
+		// 行の長さを仕事量に数えて、探さずに返す(Go版のsearchMayEndAt)
+		if (searchGuard.enabled) {
+			const e = lineEndFrom(src, start);
+			if (!this.searchMayEndAt(start, e)) {
+				this.budget.used += e - start;
+				return null;
+			}
+		}
 		let i = start;
 		// mfm-jsと同じく1コードユニットずつ進めて、区切り+ボタン+行末を探す
 		while (i < this.len && !isNewline(src.charCodeAt(i))) {
@@ -878,6 +903,22 @@ export class State {
 		}
 		this.budget.used += i - start;
 		return null;
+	}
+
+	/**
+	 * Reports whether a separator and a search button can end the line from
+	 * start to e after at least one code unit of query.
+	 *
+	 * 区切りは1コードユニット、ボタンは`検索`が2、`search`が6、括弧付きはそれぞれ
+	 * 4と8なので、区切りの位置は行末の3・5・7・9コードユニット前のどれかに限られる。
+	 */
+	searchMayEndAt(start: number, e: number): boolean {
+		for (const back of [3, 5, 7, 9]) {
+			const i = e - back;
+			// ボタンの後ろの行末は、この行の行末eしかない
+			if (i > start && this.searchButtonAt(i) >= 0) return true;
+		}
+		return false;
 	}
 
 	/** Returns the line end after a space, a search button and the line end at pos, or -1. */

@@ -17,14 +17,16 @@ type parseRun struct {
 	work int
 }
 
-// parseForRuns parses in with plain runs on or off and returns the result and
+// parseForRuns parses in with the fast paths (plain runs and the line-end
+// check of trySearch) on or off and returns the result and
 // the number of nodes the top-level loop read before merging the text. Limits
 // that are not negative replace the work budget and the memo storage bound.
 func parseForRuns(t *testing.T, in string, simple bool, nestLimit, workLimit, memLimit int, runs bool) (parseRun, int) {
 	t.Helper()
-	saved := plainRuns
-	plainRuns = runs
-	defer func() { plainRuns = saved }()
+	// 地の文のまとめ読みと検索の前判定を一緒に切り替える
+	savedRuns, savedGuard := plainRuns, searchGuard
+	plainRuns, searchGuard = runs, runs
+	defer func() { plainRuns, searchGuard = savedRuns, savedGuard }()
 	s := newStateWithLimit(strings.ToValidUTF8(in, "\uFFFD"), simple, clampNestLimit(nestLimit))
 	if workLimit >= 0 {
 		s.budget.limit = workLimit
@@ -89,6 +91,7 @@ var runFragments = []string{
 	"$", "$[", "$[x ", "$[x.a=b ", "@", "@a", "@a@b.c", "#", "#a", "#タグ", ":", ":a:", "<b>", "</b>", "<i>", "</i>",
 	"<s>", "</s>", "<small>", "</small>", "<center>", "</center>", "<plain>", "</plain>", "[a](https://b.c)",
 	"?[a](https://b.c)", "<https://a.b>", " ", "  ", "\t", "　", "\n", "\r\n", "\r", "検索", " 検索", " search", "[検索]",
+	"[search]", "SEARCH", "Search", " [search]", " [検索]", "\u3000検索", "\tsearch", " 検索\n", " search\r\n", "検索 検索", "[検索",
 	"日本語", "あ", "ｱ", "1", "2", "9", "0", "1️⃣", "1⃣", "1️", "️", "⃣", "‍",
 	"😀", "👍🏽", "🇯🇵", "♾️", "♾", "\ufe0e", "´", "#\ufe0f\u20e3", "*\ufe0f\u20e3", "#\u20e3", "©", "®", "‼", "〰", "1a", "a1", ".", ",", "!", "'", "\"", "/", "=", "+", "|", "-",
 }
@@ -110,6 +113,16 @@ func TestPlainRuns_SameTreeAndWork(t *testing.T) {
 				on, onNodes := parseForRuns(t, in, simple, limit, -1, -1, true)
 				off, offNodes := parseForRuns(t, in, simple, limit, -1, -1, false)
 				if !assert.Equal(t, off, on, "simple=%v nestLimit=%d input=%q", simple, limit, in) {
+					return
+				}
+				// 公開の入口(最上位のテキストを使い回すmergeTopText)も同じ木を返す
+				var pub []*Node
+				if simple {
+					pub = ParseSimple(in)
+				} else {
+					pub = ParseWithNestLimit(in, limit)
+				}
+				if b, err := json.Marshal(pub); assert.NoError(t, err) && !assert.Equal(t, on.tree, string(b), "public entry, simple=%v nestLimit=%d input=%q", simple, limit, in) {
 					return
 				}
 				// 最上位のノードが減ったなら、どこかで地の文をまとめて読んだ
@@ -315,4 +328,107 @@ func TestASCIIEmojiStarters(t *testing.T) {
 	assert.Equal(t, []rune("#*0123456789"), got)
 	assert.True(t, plainStop['#'])
 	assert.True(t, plainStop['*'])
+}
+
+// TestParse_ReturnsUnsharedNodes checks that the trees Parse returns share no
+// node with other parses: changing a returned text node does not change the
+// result of the next parse, including the single ASCII characters consumeChar
+// shares internally.
+func TestParse_ReturnsUnsharedNodes(t *testing.T) {
+	// 回帰で共有のasciiTextを書き換えてしまっても、後に走るテストへ残さない
+	t.Cleanup(func() {
+		for c := range asciiText {
+			asciiText[c].Props["text"] = string(rune(c))
+		}
+	})
+	for _, parse := range []func(string) []*Node{Parse, ParseSimple} {
+		for _, in := range []string{"a", "abc", "a**b**", "**b**a", "<", "<abc"} {
+			first := parse(in)
+			want, err := json.Marshal(first)
+			require.NoError(t, err)
+			for _, n := range first {
+				if n.Type == NodeText {
+					n.Props["text"] = "changed"
+				}
+			}
+			got, err := json.Marshal(parse(in))
+			require.NoError(t, err)
+			assert.Equal(t, string(want), string(got), "%q", in)
+		}
+	}
+}
+
+// TestMergeTopText_KeepsAFreshLoneText checks that a lone text node the parse
+// made is returned as it is, and that adjacent text nodes and the shared
+// asciiText nodes are copied.
+func TestMergeTopText_KeepsAFreshLoneText(t *testing.T) {
+	fresh := Text("ab")
+	bold := withChildren(NodeBold, []*Node{Text("x")})
+	out := mergeTopText([]*Node{fresh, bold})
+	require.Len(t, out, 2)
+	assert.Same(t, fresh, out[0])
+	assert.Same(t, bold, out[1])
+
+	out = mergeTopText([]*Node{asciiText['a']})
+	require.Len(t, out, 1)
+	assert.NotSame(t, asciiText['a'], out[0])
+	assert.Equal(t, "a", out[0].textValue())
+
+	out = mergeTopText([]*Node{Text("a"), Text("b"), bold, Text("c")})
+	require.Len(t, out, 3)
+	assert.Equal(t, "ab", out[0].textValue())
+	assert.Equal(t, "c", out[2].textValue())
+}
+
+// TestIsEmojiFirst compares the bitmap with emojiFirstRunes at every code
+// point.
+func TestIsEmojiFirst(t *testing.T) {
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if isEmojiFirst(r) != unicode.Is(emojiFirstRunes, r) {
+			t.Fatalf("U+%04X: %v", r, isEmojiFirst(r))
+		}
+	}
+	assert.False(t, isEmojiFirst(-1))
+}
+
+// TestSearchMayEndAt lists lines the line-end check of trySearch lets through
+// and rejects.
+func TestSearchMayEndAt(t *testing.T) {
+	for in, want := range map[string]bool{
+		"a 検索":            true,
+		"a search":        true,
+		"a SEARCH":        true,
+		"a [検索]":          true,
+		"a [Search]":      true,
+		"a\u3000検索":       true,
+		"a\tsearch":       true,
+		"a\u3000[検索]":     true,
+		"a\u3000[search]": true,
+		"ab 検索":           true,
+		"a 検索 ":           false,
+		"a 検索x":           false,
+		"a検索":             false,
+		" 検索":             false,
+		"検索":              false,
+		"a [検索":           false,
+		"a 検索]":           false,
+		"a 検索\nb":         true,
+		"a b\nc 検索":       false,
+		"a b\rc 検索":       false,
+		"aaaaaaaaaaaa":    false,
+	} {
+		s := newState(in, false)
+		e := lineEndFrom(in, 0)
+		assert.Equal(t, want, s.searchMayEndAt(0, e), "%q", in)
+	}
+}
+
+// TestLineEndFrom checks that lineEndFrom stops at the first CR or LF.
+func TestLineEndFrom(t *testing.T) {
+	assert.Equal(t, 2, lineEndFrom("ab\ncd", 0))
+	assert.Equal(t, 2, lineEndFrom("ab\rcd\n", 0))
+	assert.Equal(t, 2, lineEndFrom("ab\r\ncd", 0))
+	assert.Equal(t, 4, lineEndFrom("abcd", 1))
+	assert.Equal(t, 3, lineEndFrom("a\nb\nc", 2))
+	assert.Equal(t, 1, lineEndFrom("a", 1))
 }
