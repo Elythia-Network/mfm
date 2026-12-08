@@ -11,6 +11,7 @@ package mfm
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -192,7 +193,7 @@ func (s *state) parseSimpleOne() *Node {
 	if n := s.tryPlainTag(); n != nil {
 		return n
 	}
-	return s.consumeChar()
+	return s.consumeText()
 }
 
 // parseFullOne reads one node like mfm-js's full rule at the top level or in
@@ -238,7 +239,7 @@ func (s *state) parseFullOne() *Node {
 			return n
 		}
 	}
-	return s.consumeChar()
+	return s.consumeText()
 }
 
 // tryAngleSyntax tries, in mfm-js's order, the candidates between
@@ -289,6 +290,87 @@ func (s *state) consumeChar() *Node {
 	s.advance(size)
 	return Text(s.src[start:s.pos])
 }
+
+// plainRuns enables reading runs of plain text at once in consumeText. Tests
+// turn it off to compare with reading one character at a time.
+var plainRuns = true
+
+// consumeText reads the character at the current position, where every
+// construct has failed, as a text node together with the plain text that
+// follows it (plainRunEnd).
+//
+// mfm-jsは1文字ずつtextとして読み、次の文字でまた全ての構文を試す。続く文字が
+// どの構文の始まりにも閉じにもならないなら、そこでも全ての構文が失敗して1文字の
+// textになるので、まとめて読んでも結果は同じ。仕事量は、1文字ずつ読んだときと同じく
+// 1文字あたり2 (parseOneとadvanceの分)を数えるので、上限に届く位置も変わらない。
+// 改行の後は行頭の構文(引用・検索など)が始まり得るので、改行を読んだら伸ばさない。
+//
+// まとめるのはメモを使わない位置(最上位とsimple)だけ。装飾の中はメモで同じ位置を
+// 読み直し、当たるたびに1を数えるので、まとめると当たりの回数(仕事量)が変わる。
+func (s *state) consumeText() *Node {
+	start := s.pos
+	n := s.consumeChar()
+	if !plainRuns || s.eof() || !s.simple && (s.depth != 0 || s.inLink) {
+		return n
+	}
+	if c := s.src[start]; c == '\n' || c == '\r' {
+		return n
+	}
+	end, chars := plainRunEnd(s.src, s.pos)
+	if chars == 0 {
+		return n
+	}
+	s.pos = end
+	s.budget.used += 2 * chars
+	return Text(s.src[start:end])
+}
+
+// plainRunEnd returns the end of the plain text starting at byte offset i of
+// src and the number of code points in it. A code point is plain when no
+// construct can start at it after another character on the same line, and no
+// emoji can start at it.
+//
+// 止める文字は、構文の開きの先頭の文字と改行(plainStop)、絵文字の先頭に
+// なり得る文字、`http`の`h`、`?[`の`?`、keycapになる数字(後ろにU+FE0FかU+20E3が
+// 続くとき)。止めすぎても1文字ずつ読む元の経路に戻るだけで、結果は変わらない。
+func plainRunEnd(src string, i int) (int, int) {
+	chars := 0
+	for i < len(src) {
+		c := src[i]
+		if c < utf8.RuneSelf {
+			switch {
+			case plainStop[c]:
+				return i, chars
+			case c == 'h' && i+1 < len(src) && src[i+1] == 't':
+				return i, chars
+			case c == '?' && i+1 < len(src) && src[i+1] == '[':
+				return i, chars
+			case isASCIIDigit(c) && (strings.HasPrefix(src[i+1:], "\ufe0f") || strings.HasPrefix(src[i+1:], "\u20e3")):
+				return i, chars
+			}
+			i++
+			chars++
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(src[i:])
+		if unicode.Is(emojiFirstRunes, r) {
+			return i, chars
+		}
+		i += size
+		chars++
+	}
+	return i, chars
+}
+
+// plainStop marks the ASCII characters that can start a construct or a line.
+//
+// まとめるのは最上位だけなので、中身の閉じ(`]`、`)`、`>`など)では止めなくてよい。
+var plainStop = func() (t [utf8.RuneSelf]bool) {
+	for _, c := range "<*_`\\~$@#:[\r\n" {
+		t[c] = true
+	}
+	return t
+}()
 
 // nest runs read one nesting level deeper, like mfm-js's nest(parser): when
 // the deeper level reaches the nest limit, mfm-js reads the rest one
