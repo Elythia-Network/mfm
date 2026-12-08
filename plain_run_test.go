@@ -418,17 +418,23 @@ func TestSearchMayEndAt(t *testing.T) {
 		"aaaaaaaaaaaa":    false,
 	} {
 		s := newState(in, false)
-		e := lineEndFrom(in, 0)
+		e := lineEndOf(in, 0)
 		assert.Equal(t, want, s.searchMayEndAt(0, e), "%q", in)
 	}
 }
 
-// TestLineEndFrom checks that lineEndFrom stops at the first CR or LF.
-func TestLineEndFrom(t *testing.T) {
-	assert.Equal(t, 2, lineEndFrom("ab\ncd", 0))
-	assert.Equal(t, 2, lineEndFrom("ab\rcd\n", 0))
-	assert.Equal(t, 2, lineEndFrom("ab\r\ncd", 0))
-	assert.Equal(t, 4, lineEndFrom("abcd", 1))
-	assert.Equal(t, 3, lineEndFrom("a\nb\nc", 2))
-	assert.Equal(t, 1, lineEndFrom("a", 1))
+// TestLineEndOf checks that lineEndUnits stops at the first CR or LF.
+func TestLineEndOf(t *testing.T) {
+	assert.Equal(t, 2, lineEndOf("ab\ncd", 0))
+	assert.Equal(t, 2, lineEndOf("ab\rcd\n", 0))
+	assert.Equal(t, 2, lineEndOf("ab\r\ncd", 0))
+	assert.Equal(t, 4, lineEndOf("abcd", 1))
+	assert.Equal(t, 3, lineEndOf("a\nb\nc", 2))
+	assert.Equal(t, 1, lineEndOf("a", 1))
+}
+
+// lineEndOf returns the line end lineEndUnits finds.
+func lineEndOf(src string, pos int) int {
+	e, _ := lineEndUnits(src, pos)
+	return e
 }

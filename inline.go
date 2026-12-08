@@ -36,7 +36,7 @@ func (s *state) tryPlainTag() *Node {
 		if i := strings.Index(s.remaining(), closeTag); i >= 0 {
 			c = s.pos + i
 		}
-		s.budget.used += c - s.pos
+		s.budget.used += s.units(s.pos, c)
 	}
 	if c >= len(s.src) {
 		s.pos = save
@@ -179,7 +179,7 @@ func (s *state) tryWrappedAlphaSpace(open, close string, nodeType NodeType) *Nod
 			break
 		}
 	}
-	s.budget.used += i - start
+	s.budget.used += s.units(start, i)
 	if i == start || !s.prefixAt(i, close) {
 		return nil
 	}
@@ -195,7 +195,7 @@ func (s *state) tryInlineCode() *Node {
 	}
 	start := s.pos + 1
 	i := start
-	defer func() { s.budget.used += i - start }()
+	defer func() { s.budget.used += s.units(start, i) }()
 	for i < len(s.src) {
 		r, size := utf8.DecodeRuneInString(s.src[i:])
 		switch r {
@@ -233,7 +233,7 @@ func (s *state) tryMathInline() *Node {
 				break
 			}
 		}
-		s.budget.used += stop - start
+		s.budget.used += s.units(start, stop)
 	}
 	if stop == start || !s.prefixAt(stop, `\)`) {
 		s.pos = save
@@ -448,7 +448,7 @@ func (s *state) tryHashtag() *Node {
 	// mfm-jsのhashtagと同じく、使える文字の並びと、閉じた括弧(`()` / `[]` /
 	// `「」` / `（）`)だけを読む。
 	end := s.hashtagItems(start, s.depth, true)
-	s.budget.used += end - start
+	s.budget.used += s.units(start, end)
 	tag := s.src[start:end]
 	if tag == "" || isDigitsOnly(tag) {
 		return nil
@@ -535,7 +535,7 @@ func (s *state) tryEmojiCode() *Node {
 	for end < len(s.src) && isEmojiName(s.src[end]) {
 		end++
 	}
-	s.budget.used += end - start
+	s.budget.used += s.units(start, end)
 	if end == start || end >= len(s.src) || s.src[end] != ':' {
 		return nil
 	}
@@ -569,7 +569,7 @@ func (s *state) tryURL() *Node {
 	// URLの文字を読む。mfm-jsのurlと同じく、使える文字はASCIIの
 	// [.,a-z0-9_/:%#@$&?!~=+-]で、`(...)` / `[...]`は閉じているときだけ含める。
 	end := s.urlItems(start+schemeLen, s.depth, true)
-	s.budget.used += 1 + end - start
+	s.budget.used += 1 + s.units(start, end)
 	if end == start+schemeLen {
 		// schemeの後に1文字も無い(mfm-jsのinnerItem.many(1)が失敗する)。
 		return nil

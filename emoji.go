@@ -303,7 +303,7 @@ func (s *state) tryUnicodeEmoji() *Node {
 	if n == 0 {
 		return nil
 	}
-	s.budget.used += n
+	s.budget.used += utf16Len(rest[:n])
 	s.advance(n)
 	// mfm-jsはU+FE0Fだけを読んだときは絵文字ではなく文字として返す
 	if rest[:n] == "\ufe0f" {

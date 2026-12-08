@@ -65,9 +65,11 @@ The parser keeps, for one call:
   `\]`, `</center>`, the end of a code block, ...), and the parsed link
   targets and quote blocks, each built once.
 
-As a safety net, one call may do at most `2^21 + 32 × len(input)` units of
-work and keep at most `max(16 MiB, 64 × len(input))` bytes of memo storage.
-What happens when either runs out is described under the differences below.
+As a safety net, one call may do at most `2^21 + 32 × length` units of
+work, where the length and the work are counted in UTF-16 code units like the
+TypeScript port, and keep at most `max(16 MiB, 64 × len(input))` bytes of memo
+storage. What happens when either runs out is described under the differences
+below.
 Positions are 32-bit, so inputs of 2 GiB or more are not supported.
 
 Measured memo storage (Go 1.27.2, linux/amd64; `memo_test.go`,
@@ -128,11 +130,23 @@ ones listed in `knownDifferences` in [`parser_test.go`](parser_test.go)
    inside a nested construct, giving nodes mfm-js does not produce, or fail
    and turn everything it read into text, which reaches back to the start of
    the input when the failing construct started there. Inputs reach the
-   limits as listed in the tables above: the pathological unit beyond about
-   22 KB, and runs of short quote blocks from about 38 to 166 KB. The
-   fixtures in `testdata/` contain no input that reaches the limits; the
-   behaviour after the limits is covered by `backtrack_test.go` and
-   `memo_test.go`.
+   limits as listed in the tables above (measured on ASCII input): the
+   pathological unit beyond about 22 KB, and runs of short quote blocks from
+   about 38 to 166 KB. The fixtures in `testdata/` contain no input that
+   reaches the limits; the behaviour after the limits is covered by
+   `backtrack_test.go` and `memo_test.go`.
+
+   The work and the work limit are counted in UTF-16 code units, the same way
+   as in the TypeScript port, so for any input that does not reach the memo
+   limit both parsers reach the work limit at the same point and give the
+   same tree after it (`testdata/work/work.json` holds the work and trees of
+   both parsers for the same inputs). Up to v0.1.2 the Go parser counted
+   bytes, so a non-ASCII input now gets a lower work limit than before (one
+   unit per CJK character instead of three bytes); an input of 3,000
+   characters still stays far below it. The memo storage is counted in bytes
+   of the Go structures, whose positions are byte offsets, so on non-ASCII
+   input the two parsers can reach the memo limit, and then the work limit,
+   at different points.
 3. **Strings.** Invalid UTF-8 in the input is replaced with U+FFFD before
    parsing. A JavaScript string can hold an unpaired surrogate, which mfm-js
    keeps as a character; a Go string cannot, and decoding one from JSON or

@@ -180,7 +180,9 @@ func TestTryUnicodeEmoji_ChargesTheWorkBudget(t *testing.T) {
 	n := s.tryUnicodeEmoji()
 	require.NotNil(t, n)
 	assert.Equal(t, len(in), s.pos)
-	assert.GreaterOrEqual(t, s.budget.used, before+len(in))
+	// 仕事量はTS版と同じくUTF-16のコードユニットで数える(この並びは8)
+	assert.Equal(t, 8, utf16Len(in))
+	assert.GreaterOrEqual(t, s.budget.used, before+utf16Len(in))
 }
 
 func TestUnicodeEmojiLen_DoesNotReadPastTheLongestMatch(t *testing.T) {
