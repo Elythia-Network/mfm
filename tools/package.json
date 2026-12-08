@@ -8,7 +8,12 @@
     "check-testdata": "node gen-testdata/gen.mjs --check"
   },
   "devDependencies": {
-    "@misskey-dev/emoji-data": "17.0.0",
+    "@misskey-dev/emoji-data": "17.1.0",
     "mfm-js": "0.26.0"
+  },
+  "overrides": {
+    "mfm-js": {
+      "@misskey-dev/emoji-data": "$@misskey-dev/emoji-data"
+    }
   }
 }

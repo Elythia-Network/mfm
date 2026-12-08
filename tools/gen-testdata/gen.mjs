@@ -26,7 +26,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import * as mfm from 'mfm-js';
 
 const MFMJS_VERSION = '0.26.0';
-const EMOJI_DATA_VERSION = '17.0.0';
+const EMOJI_DATA_VERSION = '17.1.0';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -43,6 +43,13 @@ if (mfmjsPkg.version !== MFMJS_VERSION) {
 }
 if (emojiDataPkg.version !== EMOJI_DATA_VERSION) {
 	throw new Error(`@misskey-dev/emoji-data ${EMOJI_DATA_VERSION} is required, ${emojiDataPkg.version} is installed`);
+}
+// mfm-js 0.26.0は17.0.0に依存しているが、package.jsonのoverridesで17.1.0を使わせている。
+// overridesが効かない入れ方(pnpmなど)では、mfm-jsが17.0.0を読んで期待値だけが古くなるので落とす
+const mfmjsRequire = createRequire(require.resolve('mfm-js'));
+const mfmjsEmojiDataPkg = JSON.parse(readFileSync(join(dirname(mfmjsRequire.resolve('@misskey-dev/emoji-data')), '..', 'package.json'), 'utf8'));
+if (mfmjsEmojiDataPkg.version !== EMOJI_DATA_VERSION) {
+	throw new Error(`mfm-js must use @misskey-dev/emoji-data ${EMOJI_DATA_VERSION} (overrides in tools/package.json), it uses ${mfmjsEmojiDataPkg.version}`);
 }
 const emojiList = require('@misskey-dev/emoji-data/emojilist.json');
 

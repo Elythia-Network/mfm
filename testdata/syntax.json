@@ -1,4 +1,4 @@
-{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.0.0","cases":[
+{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.1.0","cases":[
 {"name":"syntax/05a1ddb22edc","input":"","options":{"parser":"full"},"output":[]},
 {"name":"syntax/7448994fa079","input":"","options":{"parser":"simple"},"output":[]},
 {"name":"syntax/a30fb0efaa2d","input":"abc","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"abc"}}]},

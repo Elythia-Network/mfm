@@ -1,4 +1,4 @@
-{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.0.0","cases":[
+{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.1.0","cases":[
 {"name":"emoji/9948e72f9021","input":"😀","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"😀"}}]},
 {"name":"emoji/635a5ca5836f","input":"😀😀","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"😀"}},{"type":"unicodeEmoji","props":{"emoji":"😀"}}]},
 {"name":"emoji/98bad7fe17e0","input":"😀 検索","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"😀"}},{"type":"text","props":{"text":" 検索"}}]},
@@ -394,9 +394,9 @@
 {"name":"emoji/7347aac78b0a","input":"🫯🫯","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"🫯"}},{"type":"unicodeEmoji","props":{"emoji":"🫯"}}]},
 {"name":"emoji/d01c54a4866a","input":"🫯 検索","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"🫯"}},{"type":"text","props":{"text":" 検索"}}]},
 {"name":"emoji/cd84584a78f5","input":"🫯︎","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"🫯"}},{"type":"text","props":{"text":"︎"}}]},
-{"name":"emoji/ee7607368ab9","input":"👁️‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}}]},
-{"name":"emoji/d44736664e17","input":"👁️‍🗨️👁️‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}},{"type":"unicodeEmoji","props":{"emoji":"👁️"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}}]},
-{"name":"emoji/b8be66b4fe92","input":"👁️‍🗨️ 検索","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}},{"type":"text","props":{"text":" 検索"}}]},
+{"name":"emoji/ee7607368ab9","input":"👁️‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}}]},
+{"name":"emoji/d44736664e17","input":"👁️‍🗨️👁️‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}},{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}}]},
+{"name":"emoji/b8be66b4fe92","input":"👁️‍🗨️ 検索","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}},{"type":"text","props":{"text":" 検索"}}]},
 {"name":"emoji/c782f36ad492","input":"👁‍🗨","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁‍🗨"}}]},
 {"name":"emoji/c363303766a0","input":"👁︎️‍🗨️","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"👁︎️‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}}]},
 {"name":"emoji/bc488cb301c3","input":"💤","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"💤"}}]},
@@ -6460,7 +6460,7 @@
 {"name":"emoji/b776329d0f9b","input":"♾","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾"}}]},
 {"name":"emoji/0bf0c95f8aae","input":"♾♾","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾"}},{"type":"unicodeEmoji","props":{"emoji":"♾"}}]},
 {"name":"emoji/ed9583adc388","input":"♾ 検索","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾"}},{"type":"text","props":{"text":" 検索"}}]},
-{"name":"emoji/4dd171382adf","input":"♾︎","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾"}},{"type":"text","props":{"text":"︎"}}]},
+{"name":"emoji/4dd171382adf","input":"♾︎","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"♾︎"}}]},
 {"name":"emoji/80e940807cfe","input":"💲","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"💲"}}]},
 {"name":"emoji/74dee0ef71bc","input":"💲💲","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"💲"}},{"type":"unicodeEmoji","props":{"emoji":"💲"}}]},
 {"name":"emoji/7c8d1068f84e","input":"💲 検索","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"💲"}},{"type":"text","props":{"text":" 検索"}}]},

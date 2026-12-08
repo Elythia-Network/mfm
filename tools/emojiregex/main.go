@@ -150,6 +150,8 @@ const mfmjsUnicodeEmoji = `regexp(RegExp(emojiRegex.source)).map((content) => {
 
 var (
 	emojiRegexDecl = regexp.MustCompile(`(?m)^const emojiRegex = /(.+)/([a-z]*);$`)
+	// regex.mjsが中身を置いたchunkから読み直す行。`./`の直下のファイルだけを辿る。
+	regexChunkImport = regexp.MustCompile(`(?m)^export \{[^}]*\bemojiRegex\b[^}]*\} from "\./(regex-[A-Za-z0-9_-]+\.mjs)";$`)
 	// mfm-jsのregexp()コンビネータは^(?:...)で包んで今の位置に固定する。
 	mfmjsRegexpCombinator = "RegExp(`^(?:${pattern.source})`, pattern.flags)"
 )
@@ -162,12 +164,21 @@ func envOr(key, def string) string {
 	return def
 }
 
-// loadSource reads the emoji regex that the mfm-js in nodeModules depends on,
-// from emojiDataDir when it is set.
+// emojiDataVersion is the @misskey-dev/emoji-data version the generated files
+// are made from.
 //
-// 版は書き写さず、mfm-jsから辿る。pnpmは依存を`.pnpm/<pkg>@<ver>/node_modules/`
-// に兄弟として並べるので、mfm-jsの実体の隣にmfm-js自身が依存する版の
-// emoji-dataがある。npmはnode_modulesの直下に平らに並べる。
+// 参照するmfm-js 0.26.0自体は17.0.0に依存しているが、17.1.0は17.0.xで割れていた
+// 2つの絵文字(目と吹き出し、無限大)を1つとして読むように直しており、mfm-jsの
+// 開発版もこの版へ上げている。tools/package.jsonのoverridesでmfm-jsにもこの版を
+// 使わせるので、testdata/の期待値も同じ版の出力になる。版を上げるときは
+// tools/package.json・gen-testdata/gen.mjsと一緒に書き換える。
+const emojiDataVersion = "17.1.0"
+
+// loadSource reads the emoji regex from the @misskey-dev/emoji-data installed
+// next to the mfm-js in nodeModules, or from emojiDataDir when it is set.
+//
+// pnpmは依存を`.pnpm/<pkg>@<ver>/node_modules/`に兄弟として並べるので、mfm-jsの
+// 実体の隣にmfm-jsが使う版のemoji-dataがある。npmはnode_modulesの直下に平らに並べる。
 func loadSource(nodeModules, emojiDataDir string) (regexSource, error) {
 	link := filepath.Join(nodeModules, "mfm-js")
 	mfmjsDir, err := filepath.EvalSymlinks(link)
@@ -181,8 +192,7 @@ func loadSource(nodeModules, emojiDataDir string) (regexSource, error) {
 	if err := readJSON(filepath.Join(mfmjsDir, "package.json"), &mfmjs); err != nil {
 		return regexSource{}, err
 	}
-	want := mfmjs.Dependencies["@misskey-dev/emoji-data"]
-	if want == "" {
+	if mfmjs.Dependencies["@misskey-dev/emoji-data"] == "" {
 		return regexSource{}, fmt.Errorf("mfm-js %s does not depend on @misskey-dev/emoji-data", mfmjs.Version)
 	}
 	bundle, err := os.ReadFile(filepath.Join(mfmjsDir, "built", "index.mjs"))
@@ -208,14 +218,10 @@ func loadSource(nodeModules, emojiDataDir string) (regexSource, error) {
 	if err := readJSON(filepath.Join(dataDir, "package.json"), &data); err != nil {
 		return regexSource{}, err
 	}
-	if data.Version != want {
-		return regexSource{}, fmt.Errorf("mfm-js wants emoji-data %s but %s is installed", want, data.Version)
+	if data.Version != emojiDataVersion {
+		return regexSource{}, fmt.Errorf("emoji-data %s is required but %s is installed", emojiDataVersion, data.Version)
 	}
-	js, err := os.ReadFile(filepath.Join(dataDir, "built", "regex.mjs"))
-	if err != nil {
-		return regexSource{}, err
-	}
-	src, err := extractRegex(js)
+	src, err := readRegexModule(filepath.Join(dataDir, "built"))
 	if err != nil {
 		return regexSource{}, err
 	}
@@ -231,6 +237,30 @@ func readJSON(path string, v any) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
+}
+
+// readRegexModule returns the emoji regex source of emoji-data's
+// built/regex.mjs in builtDir.
+//
+// 17.1.0からregex.mjsは中身を別のchunk(`regex-<hash>.mjs`)へ移し、そこから
+// export し直すだけになった。宣言が無ければ、そのchunkを1段だけ辿る。
+func readRegexModule(builtDir string) (string, error) {
+	js, err := os.ReadFile(filepath.Join(builtDir, "regex.mjs"))
+	if err != nil {
+		return "", err
+	}
+	if emojiRegexDecl.Match(js) {
+		return extractRegex(js)
+	}
+	m := regexChunkImport.FindAllSubmatch(js, -1)
+	if len(m) != 1 {
+		return "", fmt.Errorf("regex.mjs declares no emojiRegex and re-exports from %d chunks, want 1", len(m))
+	}
+	chunk, err := os.ReadFile(filepath.Join(builtDir, string(m[0][1])))
+	if err != nil {
+		return "", err
+	}
+	return extractRegex(chunk)
 }
 
 // extractRegex returns the source of the single `const emojiRegex = /.../;`.

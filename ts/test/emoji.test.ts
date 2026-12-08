@@ -4,10 +4,10 @@ import { parse } from '../src/index.js';
 import { emojiFirstUnits, emojiRegex } from '../src/emoji-regex.gen.js';
 
 describe('emoji pattern', () => {
-	test('is the regex of the emoji-data mfm-js 0.26.0 depends on', async () => {
+	test('is the regex of the emoji-data the fixtures are made with', async () => {
 		// 生成物の鮮度はtools/emojiregex -checkが見る。ここでは中身が同じ正規表現であることを見る
 		const pkg = JSON.parse(readFileSync(new URL('../../tools/node_modules/@misskey-dev/emoji-data/package.json', import.meta.url), 'utf8')) as { version: string };
-		expect(pkg.version).toBe('17.0.0');
+		expect(pkg.version).toBe('17.1.0');
 		const data = await import(new URL('../../tools/node_modules/@misskey-dev/emoji-data/built/regex.mjs', import.meta.url).href) as { emojiRegex: RegExp };
 		expect(emojiRegex.source).toBe(data.emojiRegex.source);
 		expect(emojiRegex.flags).toBe('y');

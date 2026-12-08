@@ -152,7 +152,7 @@ Every JSON file in `testdata/` (written with one case per line) has the shape
 {
   "generator": "tools/gen-testdata/gen.mjs",
   "mfmjs": "0.26.0",
-  "emojiData": "17.0.0",
+  "emojiData": "17.1.0",
   "cases": [
     { "name": "syntax/…", "input": "**a**", "options": { "parser": "full" }, "output": [ … ] }
   ]
@@ -170,7 +170,7 @@ optional `nestLimit`. `output` is mfm-js's result as JSON. `extract.json` holds
 | `regression.json` | Regression inputs: edge cases of every construct where a parser can easily differ from mfm-js, both parsers |
 | `nest-limit.json` | Nesting under limits 0, 1, 2, 3 and 5 |
 | `random.json` | Seeded random combinations of MFM fragments |
-| `unicode-emoji.json` | Every entry of @misskey-dev/emoji-data 17.0.0 alone, doubled, before a search button, without U+FE0F and with U+FE0E |
+| `unicode-emoji.json` | Every entry of @misskey-dev/emoji-data 17.1.0 alone, doubled, before a search button, without U+FE0F and with U+FE0E |
 | `differences.json` | Cases listed in `knownDifferences` |
 | `extract.json` | The extraction helpers |
 
@@ -183,10 +183,13 @@ node gen-testdata/gen.mjs         # rewrites testdata/
 node gen-testdata/gen.mjs --check # fails when testdata/ is stale (run in CI)
 ```
 
-`tools/package.json` pins mfm-js 0.26.0 and @misskey-dev/emoji-data 17.0.0
-as devDependencies (`package-lock.json` pins their contents); `pnpm install`
-in `tools/` works as well. The script refuses any other
-version of either package.
+`tools/package.json` pins mfm-js 0.26.0 and @misskey-dev/emoji-data 17.1.0
+as devDependencies (`package-lock.json` pins their contents). mfm-js 0.26.0
+itself depends on emoji-data 17.0.0; `overrides` makes it use 17.1.0, which
+reads the eye in speech bubble (U+1F441 U+200D U+1F5E8) and the infinity
+(U+267E U+FE0F) as one emoji each where 17.0.x split them. Install with npm,
+which applies `overrides`. The script refuses any other version of
+either package, and an mfm-js that uses another emoji-data.
 
 The Unicode emoji pattern of the Go parser (`emoji_regex_gen.go`) is
 generated from the emoji regex of @misskey-dev/emoji-data, the one mfm-js

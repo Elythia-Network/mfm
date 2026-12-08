@@ -1,4 +1,4 @@
-{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.0.0","cases":[
+{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.1.0","cases":[
 {"name":"regression/af140e4f91ca","input":"\n\n<center>a</center>\n\n","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"\n"}},{"type":"center","children":[{"type":"text","props":{"text":"a"}}]},{"type":"text","props":{"text":"\n"}}]},
 {"name":"regression/4eef79f1fedf","input":"\n\n<center>a</center>\n\n","options":{"parser":"simple"},"output":[{"type":"text","props":{"text":"\n\n<center>a</center>\n\n"}}]},
 {"name":"regression/8957930f0f94","input":"\n<center>a</center>","options":{"parser":"full"},"output":[{"type":"center","children":[{"type":"text","props":{"text":"a"}}]}]},
@@ -1325,8 +1325,8 @@
 {"name":"regression/2a5bd33b55f0","input":"🏻","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"🏻"}}]},
 {"name":"regression/25fdd463738a","input":"🏻‍♂️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"🏻"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"♂️"}}]},
 {"name":"regression/7fce127017c4","input":"🏻‍♂️","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"🏻"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"♂️"}}]},
-{"name":"regression/ee7607368ab9","input":"👁️‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}}]},
-{"name":"regression/6df5ecac2199","input":"👁️‍🗨️","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"🗨️"}}]},
+{"name":"regression/ee7607368ab9","input":"👁️‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}}]},
+{"name":"regression/6df5ecac2199","input":"👁️‍🗨️","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}}]},
 {"name":"regression/0abc453d036d","input":"👨‍","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👨"}},{"type":"text","props":{"text":"‍"}}]},
 {"name":"regression/03bc7ce842b0","input":"👨‍","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👨"}},{"type":"text","props":{"text":"‍"}}]},
 {"name":"regression/e394556ef9c8","input":"👨‍👩","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👨"}},{"type":"text","props":{"text":"‍"}},{"type":"unicodeEmoji","props":{"emoji":"👩"}}]},
@@ -1370,5 +1370,19 @@
 {"name":"regression/2fbe0d444393","input":"��","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"��"}}]},
 {"name":"regression/ec143ef04059","input":"��","options":{"parser":"simple"},"output":[{"type":"text","props":{"text":"��"}}]},
 {"name":"regression/5f51096eb9b9","input":"��<b>�","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"��<b>�"}}]},
-{"name":"regression/359c5c9f0eab","input":"��<b>�","options":{"parser":"simple"},"output":[{"type":"text","props":{"text":"��<b>�"}}]}
+{"name":"regression/359c5c9f0eab","input":"��<b>�","options":{"parser":"simple"},"output":[{"type":"text","props":{"text":"��<b>�"}}]},
+{"name":"regression/1e6544fd481f","input":"♾️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾️"}}]},
+{"name":"regression/921616d6cf4f","input":"♾️","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾️"}}]},
+{"name":"regression/9fecb2198214","input":"a♾️b","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"a"}},{"type":"unicodeEmoji","props":{"emoji":"♾️"}},{"type":"text","props":{"text":"b"}}]},
+{"name":"regression/6f1b3a32a1e8","input":"a♾️b","options":{"parser":"simple"},"output":[{"type":"text","props":{"text":"a"}},{"type":"unicodeEmoji","props":{"emoji":"♾️"}},{"type":"text","props":{"text":"b"}}]},
+{"name":"regression/344ad8933207","input":"♾️♾️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾️"}},{"type":"unicodeEmoji","props":{"emoji":"♾️"}}]},
+{"name":"regression/57055e8d33ae","input":"♾️♾️","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"♾️"}},{"type":"unicodeEmoji","props":{"emoji":"♾️"}}]},
+{"name":"regression/ee8d9010daa8","input":"👁‍🗨️","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁‍🗨️"}}]},
+{"name":"regression/8adf7a7f9eb5","input":"👁‍🗨️","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁‍🗨️"}}]},
+{"name":"regression/886994019fdb","input":"👁️‍🗨","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨"}}]},
+{"name":"regression/5dab76d418c8","input":"👁️‍🗨","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨"}}]},
+{"name":"regression/e849349b390f","input":"a👁️‍🗨️b","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"a"}},{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}},{"type":"text","props":{"text":"b"}}]},
+{"name":"regression/6fce01548a51","input":"a👁️‍🗨️b","options":{"parser":"simple"},"output":[{"type":"text","props":{"text":"a"}},{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}},{"type":"text","props":{"text":"b"}}]},
+{"name":"regression/ae94bfed9584","input":"👁️‍🗨️👁‍🗨","options":{"parser":"full"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}},{"type":"unicodeEmoji","props":{"emoji":"👁‍🗨"}}]},
+{"name":"regression/5732279c1cc1","input":"👁️‍🗨️👁‍🗨","options":{"parser":"simple"},"output":[{"type":"unicodeEmoji","props":{"emoji":"👁️‍🗨️"}},{"type":"unicodeEmoji","props":{"emoji":"👁‍🗨"}}]}
 ]}

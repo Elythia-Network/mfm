@@ -1,4 +1,4 @@
-{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.0.0","cases":[
+{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.1.0","cases":[
 {"name":"extract/f9d08e8c28b6","input":"#a #a #b","hashtags":["a","b"],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
 {"name":"extract/c1e68f0507fd","input":"#go #go #GO","hashtags":["go","GO"],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
 {"name":"extract/741977123b75","input":":x: :x: **:x:** $[spin :y:] :x:","hashtags":[],"emojiCodes":["x","y"],"customEmojis":["x","y"],"customEmojisSimple":["x","y"]},
@@ -852,5 +852,12 @@
 {"name":"extract/eaac7bfd72a7","input":"󠁧󠁢󠁥󠁮󠁧󠁿","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
 {"name":"extract/92cbf3b17d2a","input":"󠁿","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
 {"name":"extract/e83e49d4092f","input":"��","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
-{"name":"extract/879e34bc37a5","input":"��<b>�","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]}
+{"name":"extract/879e34bc37a5","input":"��<b>�","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/7f64b7fe4dd9","input":"♾️","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/77eee2822c72","input":"a♾️b","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/3905ec15b8d2","input":"♾️♾️","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/59004426df2d","input":"👁‍🗨️","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/54150ba9ac79","input":"👁️‍🗨","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/6582cc1aaa2c","input":"a👁️‍🗨️b","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]},
+{"name":"extract/e072127c0a02","input":"👁️‍🗨️👁‍🗨","hashtags":[],"emojiCodes":[],"customEmojis":[],"customEmojisSimple":[]}
 ]}

@@ -100,6 +100,47 @@ func TestExtractRegex(t *testing.T) {
 	}
 }
 
+// TestReadRegexModule reads the regex from regex.mjs itself (17.0.x) and from
+// the chunk regex.mjs re-exports it from (17.1.0).
+func TestReadRegexModule(t *testing.T) {
+	write := func(dir, name, content string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+	}
+
+	inline := t.TempDir()
+	write(inline, "regex.mjs", "//#region src/regex/index.ts\nconst emojiRegex = /a|b/g;\n//#endregion\nexport { emojiRegex };\n")
+	got, err := readRegexModule(inline)
+	require.NoError(t, err)
+	assert.Equal(t, "a|b", got)
+
+	chunked := t.TempDir()
+	write(chunked, "regex.mjs", `export { r as emojiRegex, t as isEmojiStartCodePoint, n as mayStartEmojiAt } from "./regex-DYSMBUkd.mjs";`+"\n")
+	write(chunked, "regex-DYSMBUkd.mjs", "// src/regex/data.ts\nconst emojiRegex = /c|d/g;\nexport { emojiRegex as r };\n")
+	got, err = readRegexModule(chunked)
+	require.NoError(t, err)
+	assert.Equal(t, "c|d", got)
+
+	broken := map[string]string{
+		"no regex.mjs":     "",
+		"nothing":          "export const x = 1;\n",
+		"missing chunk":    `export { r as emojiRegex } from "./regex-missing.mjs";` + "\n",
+		"two chunks":       `export { r as emojiRegex } from "./regex-a.mjs";` + "\n" + `export { r as emojiRegex } from "./regex-b.mjs";` + "\n",
+		"outside of built": `export { r as emojiRegex } from "../regex-x.mjs";` + "\n",
+	}
+	for name, content := range broken {
+		dir := t.TempDir()
+		if content != "" {
+			write(dir, "regex.mjs", content)
+		}
+		// どのchunkも読める状態にしておき、辿り方の誤りだけで落ちることを見る
+		for _, chunk := range []string{"regex-a.mjs", "regex-b.mjs", "regex-x.mjs"} {
+			write(dir, chunk, "const emojiRegex = /a/g;\n")
+		}
+		_, err := readRegexModule(dir)
+		assert.Error(t, err, name)
+	}
+}
+
 // TestConvert_Surrogates checks the translation from UTF-16 code units to code
 // points on a small regex that has every construct emoji-data uses.
 func TestConvert_Surrogates(t *testing.T) {
@@ -332,6 +373,10 @@ func TestRun_FailsOnBrokenInstall(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	assert.Error(t, run([]string{"-unknown"}, &stdout, &stderr))
+
+	// mfm-js 0.26.0は17.0.0に依存しているが、overridesで入れた固定の版を読む
+	older := fakeMisskey(t, src.mfmjs, src.source, "17.0.0", src.version, mfmjsBundleExcerpt)
+	require.NoError(t, run(append([]string{"-node-modules", older}, out...), &stdout, &stderr))
 	assert.Error(t, run([]string{"extra"}, &stdout, &stderr))
 
 	// 書き込めない出力先
