@@ -783,10 +783,17 @@ type workBudget struct {
 // 3000バイトの病的な入力で実測した最大は約51万(「[」を1000個並べた後ろに
 // 長い飛び先を置く形。上の形は約25万)で、基礎分だけでその4倍ある。それより
 // 長い入力は、病的な形なら上限かメモ表の上限に届いて途中からテキストになる
-// (通常の文章は1バイトあたり2未満なので仕事量の上限には届かない)。
+// (通常の文章は1コードユニットあたり数回で、上限の32より十分小さいので届かない)。
+// 上の実測の値はASCIIの入力のもの(バイトとコードユニットが同じ)。v0.1.2までは
+// バイトで数えていたので、非ASCIIの入力の上限は以前より低い(かな・漢字は1文字が
+// 3バイトから1コードユニットになった)。3000文字の入力は基礎分だけで届かない。
+//
+// 仕事量と入力の長さは、TS版と同じくUTF-16のコードユニットで数える(utf16Len)。
+// 位置の差を足す箇所もそれで数えるので、同じ入力ならGo版とTS版で同じ位置で
+// 上限に届く。メモ表の上限(下)は実際の確保量を縛るものなので、バイトのまま数える。
 const (
 	workBudgetBase    = 1 << 21
-	workBudgetPerByte = 32
+	workBudgetPerUnit = 32
 	// メモ表が1回のParseで確保してよい総量は、基礎分と入力1バイトあたりの分の
 	// 大きい方。256KBまでは基礎分が効き、病的な入力が確保できる量は入力長に
 	// よらない。引用を含まない閉じた深い入れ子(既定の上限の20段)の実測は1バイト
@@ -811,7 +818,7 @@ func newState(src string, simple bool) *state {
 // given nest limit, with a fresh memo table and work budget.
 func newStateWithLimit(src string, simple bool, nestLimit int) *state {
 	budget := &workBudget{
-		limit:    workBudgetBase + workBudgetPerByte*len(src),
+		limit:    workBudgetBase + workBudgetPerUnit*utf16Len(src),
 		memLimit: max(memoBytesBase, memoBytesPerByte*len(src)),
 	}
 	return &state{

@@ -1,6 +1,7 @@
 package mfm
 
 import (
+	"math/bits"
 	"strings"
 	"unicode/utf8"
 )
@@ -141,7 +142,7 @@ func (s *state) tryCodeBlock() *Node {
 	if i := strings.IndexAny(s.src[langStart:], "\r\n"); i >= 0 {
 		langEnd = langStart + i
 	}
-	s.budget.used += langEnd - langStart
+	s.budget.used += s.units(langStart, langEnd)
 	if langEnd == len(s.src) {
 		// 言語の行の後ろに改行が無い
 		return nil
@@ -221,7 +222,7 @@ func (s *state) tryMathBlock() *Node {
 		if i := strings.Index(s.src[start:], `\]`); i >= 0 {
 			closeAt = start + i
 		}
-		s.budget.used += closeAt - start
+		s.budget.used += s.units(start, closeAt)
 	}
 	if closeAt >= len(s.src) {
 		s.pos = save
@@ -394,8 +395,8 @@ func (s *state) trySearch() *Node {
 	start := s.pos
 	// 行末にボタンが無い行は、1文字ずつ探しても必ず失敗する。そのときは探すのと同じく
 	// 行の長さを仕事量に数えて、探さずに返す(本文の大半の行はここで返る)
-	if e := lineEndFrom(s.src, start); searchGuard && !s.searchMayEndAt(start, e) {
-		s.budget.used += e - start
+	if e, units := lineEndUnits(s.src, start); searchGuard && !s.searchMayEndAt(start, e) {
+		s.budget.used += units
 		return nil
 	}
 	i := start
@@ -403,7 +404,7 @@ func (s *state) trySearch() *Node {
 		_, size := utf8.DecodeRuneInString(s.src[i:])
 		i += size
 		if end, ok := s.searchButtonAt(i); ok {
-			s.budget.used += i - start
+			s.budget.used += s.units(start, i)
 			s.pos = end
 			return &Node{Type: NodeSearch, Props: map[string]any{
 				"query":   s.src[start:i],
@@ -411,7 +412,7 @@ func (s *state) trySearch() *Node {
 			}}
 		}
 	}
-	s.budget.used += i - start
+	s.budget.used += s.units(start, i)
 	return nil
 }
 
@@ -419,16 +420,46 @@ func (s *state) trySearch() *Node {
 // compare with searching the whole line.
 var searchGuard = true
 
-// lineEndFrom returns the position of the first CR or LF at or after pos, or
-// len(src) when there is none.
+// lineEndUnits returns the position of the first CR or LF at or after pos (or
+// len(src) when there is none) and the number of UTF-16 code units between
+// pos and it (utf16Len), in one pass.
 //
-// \nと\rを別々に探すと、片方が行の先に無いとき末尾まで読んでしまい(CRだけで
-// 改行した本文など)、行の数だけ繰り返すと入力長の2乗になる。最初の改行で止める。
-func lineEndFrom(src string, pos int) int {
-	if k := strings.IndexAny(src[pos:], "\r\n"); k >= 0 {
-		return pos + k
+// 検索の構文の前判定は行頭のたびに行末を探し、行を退けるときはその長さを仕事量に
+// 数える。行末を探す走査と長さを数える走査を分けると、地の文の多い本文で解析が
+// 1割あまり遅くなったので、8バイトずつ読みながら両方を行う。
+func lineEndUnits(src string, pos int) (int, int) {
+	const (
+		lo = 0x0101010101010101
+		hi = 0x8080808080808080
+	)
+	units := 0
+	i := pos
+	for ; i+8 <= len(src); i += 8 {
+		w := uint64(src[i]) | uint64(src[i+1])<<8 | uint64(src[i+2])<<16 | uint64(src[i+3])<<24 |
+			uint64(src[i+4])<<32 | uint64(src[i+5])<<40 | uint64(src[i+6])<<48 | uint64(src[i+7])<<56
+		// LFかCRのバイトがあれば、この8バイトは1バイトずつ読む(0になるバイトを探す定石)
+		lf, cr := w^(lo*'\n'), w^(lo*'\r')
+		if ((lf-lo)&^lf|(cr-lo)&^cr)&hi != 0 {
+			break
+		}
+		units += 8
+		if w&hi != 0 {
+			units += bits.OnesCount64(w&(w<<1)&(w<<2)&(w<<3)&hi) - bits.OnesCount64(w&^(w<<1)&hi)
+		}
 	}
-	return len(src)
+	for ; i < len(src); i++ {
+		c := src[i]
+		if c == '\n' || c == '\r' {
+			break
+		}
+		if c&0xc0 != 0x80 {
+			units++
+		}
+		if c >= 0xf0 {
+			units++
+		}
+	}
+	return i, units
 }
 
 // searchMayEndAt reports whether a separator and a search button can end the

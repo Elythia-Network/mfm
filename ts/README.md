@@ -51,9 +51,13 @@ mfm-js 0.26.0 in the tests. The differences:
    README. No input of the shared fixtures and none of the 3,000-character
    stress inputs in the tests reach the limits.
 
-   The memo storage is a nominal count: it is charged with the sizes of the
-   Go parser's structures (so that an ASCII input reaches the limit at the
-   same point as in Go), not measured in the JavaScript heap. The heap a
+   The work is counted the same way as in the Go parser, so for any input
+   that does not reach the memo limit both reach the work limit at the same
+   point. The memo storage is a nominal
+   count: it is charged with the sizes of the Go parser's structures (so that
+   an ASCII input reaches the limit at the same point as in Go; the Go parser
+   indexes by byte, so on non-ASCII input the two can reach it at different
+   points), not measured in the JavaScript heap. The heap a
    parse needs is larger: measured on Node.js 22 as the smallest
    `--max-old-space-size` with which the parse succeeds, the worst shape we
    tried (long runs of deeply nested quote blocks) needed about 330 MB for

@@ -116,6 +116,10 @@ func (s *state) advance(n int) {
 	s.budget.used++
 }
 
+// units returns the number of UTF-16 code units between the byte offsets
+// from and to: the work a scan over them is charged with (utf16Len).
+func (s *state) units(from, to int) int { return utf16Len(s.src[from:to]) }
+
 // hasPrefix reports whether the unread part starts with p.
 func (s *state) hasPrefix(p string) bool { return strings.HasPrefix(s.src[s.pos:], p) }
 
@@ -358,7 +362,22 @@ func plainRunEnd(src string, i int) (int, int) {
 			chars++
 			continue
 		}
-		r, size := utf8.DecodeRuneInString(src[i:])
+		// かな・漢字などの3バイトの文字は、関数を呼ばずにその場で組み立てる
+		if c >= 0xe0 && c < 0xf0 && i+2 < len(src) {
+			b1, b2 := src[i+1], src[i+2]
+			if b1&0xc0 == 0x80 && b2&0xc0 == 0x80 {
+				r := rune(c&0x0f)<<12 | rune(b1&0x3f)<<6 | rune(b2&0x3f)
+				if r >= 0x800 && (r < 0xd800 || r > 0xdfff) {
+					if emojiFirstBMP[r/64]&(1<<(r%64)) != 0 {
+						return i, chars
+					}
+					i += 3
+					chars++
+					continue
+				}
+			}
+		}
+		r, size := decodeRune(src, i)
 		if isEmojiFirst(r) {
 			return i, chars
 		}
@@ -366,6 +385,32 @@ func plainRunEnd(src string, i int) (int, int) {
 		chars++
 	}
 	return i, chars
+}
+
+// decodeRune is utf8.DecodeRuneInString(src[i:]) for a non-ASCII byte at i,
+// with the two- and three-byte forms decoded in place.
+//
+// 本文の大半(かな・漢字)は3バイトで、地の文をまとめて読むときに1文字ずつ復号する。
+// 標準の復号は非ASCIIを関数の呼び出しで読み、解析の時間の1割ほどを占めていた。
+// 入口で正しいUTF-8に揃えてあるが、形が崩れていれば標準の復号に任せる。
+func decodeRune(src string, i int) (rune, int) {
+	c := src[i]
+	switch {
+	case c >= 0xc2 && c < 0xe0 && i+1 < len(src):
+		if b := src[i+1]; b&0xc0 == 0x80 {
+			return rune(c&0x1f)<<6 | rune(b&0x3f), 2
+		}
+	case c >= 0xe0 && c < 0xf0 && i+2 < len(src):
+		b1, b2 := src[i+1], src[i+2]
+		if b1&0xc0 == 0x80 && b2&0xc0 == 0x80 {
+			r := rune(c&0x0f)<<12 | rune(b1&0x3f)<<6 | rune(b2&0x3f)
+			// 冗長な形(U+0800未満)とサロゲート(U+D800〜U+DFFF)は不正なので標準に任せる
+			if r >= 0x800 && (r < 0xd800 || r > 0xdfff) {
+				return r, 3
+			}
+		}
+	}
+	return utf8.DecodeRuneInString(src[i:])
 }
 
 // plainStop marks the ASCII characters that can start a construct or a line.
