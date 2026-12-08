@@ -38,7 +38,13 @@ func TestParse_UnicodeEmojiEdgeCasesMatchMfmJs(t *testing.T) {
 		// 並んだ絵文字は1つずつ
 		{"\U0001F600\U0001F600", "unicodeEmoji:\U0001F600|unicodeEmoji:\U0001F600"},
 		{"\U0001F600\U0001F44D", "unicodeEmoji:\U0001F600|unicodeEmoji:\U0001F44D"},
-		{"\U0001F441\ufe0f\u200d\U0001F5E8\ufe0f", "unicodeEmoji:\U0001F441\ufe0f|text:\u200d|unicodeEmoji:\U0001F5E8\ufe0f"},
+		// emoji-data 17.1.0から、目と吹き出しと無限大は異体字セレクタの有無によらず1つ(17.0.xでは割れていた)
+		{"\U0001F441\ufe0f\u200d\U0001F5E8\ufe0f", "unicodeEmoji:\U0001F441\ufe0f\u200d\U0001F5E8\ufe0f"},
+		{"\U0001F441\u200d\U0001F5E8\ufe0f", "unicodeEmoji:\U0001F441\u200d\U0001F5E8\ufe0f"},
+		{"\U0001F441\ufe0f\u200d\U0001F5E8", "unicodeEmoji:\U0001F441\ufe0f\u200d\U0001F5E8"},
+		{"\u267e\ufe0f", "unicodeEmoji:\u267e\ufe0f"},
+		{"\u267e", "unicodeEmoji:\u267e"},
+		{"\u267e\ufe0e", "text:\u267e\ufe0e"},
 		// 否定の先読み:テキスト表示の異体字セレクタU+FE0Eが続くと絵文字にしない
 		{"\u263a", "unicodeEmoji:\u263a"},
 		{"\u263a\ufe0f", "unicodeEmoji:\u263a\ufe0f"},

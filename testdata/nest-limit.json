@@ -1,4 +1,4 @@
-{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.0.0","cases":[
+{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.1.0","cases":[
 {"name":"nest/b0fc6c9612fd","input":"<b><b><b>a</b></b></b>","options":{"parser":"full","nestLimit":0},"output":[{"type":"bold","children":[{"type":"text","props":{"text":"<b><b>a"}}]},{"type":"text","props":{"text":"</b></b>"}}]},
 {"name":"nest/3a56cb4c34cc","input":"<b><b><b>a</b></b></b>","options":{"parser":"full","nestLimit":1},"output":[{"type":"bold","children":[{"type":"text","props":{"text":"<b><b>a"}}]},{"type":"text","props":{"text":"</b></b>"}}]},
 {"name":"nest/e1ae504242e1","input":"<b><b><b>a</b></b></b>","options":{"parser":"full","nestLimit":2},"output":[{"type":"bold","children":[{"type":"bold","children":[{"type":"text","props":{"text":"<b>a"}}]}]},{"type":"text","props":{"text":"</b>"}}]},

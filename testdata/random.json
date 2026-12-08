@@ -1,4 +1,4 @@
-{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.0.0","cases":[
+{"generator":"tools/gen-testdata/gen.mjs","mfmjs":"0.26.0","emojiData":"17.1.0","cases":[
 {"name":"random/c13785899e12","input":"!\\)　[´.","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"!\\)　[´."}}]},
 {"name":"random/ffd2e78dee71","input":"<https://e.x/日本>http://e.x#t️<<small>$[:e:","options":{"parser":"full"},"output":[{"type":"url","props":{"url":"https://e.x/日本","brackets":true}},{"type":"url","props":{"url":"http://e.x#t"}},{"type":"text","props":{"text":"️<<small>$[:e:"}}]},
 {"name":"random/32a9cf0e1b0b","input":"#:e:__1️⃣(","options":{"parser":"full"},"output":[{"type":"text","props":{"text":"#"}},{"type":"emojiCode","props":{"name":"e"}},{"type":"text","props":{"text":"__"}},{"type":"unicodeEmoji","props":{"emoji":"1️⃣"}},{"type":"text","props":{"text":"("}}]},
