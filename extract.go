@@ -58,9 +58,14 @@ func CollectHashtags(texts ...string) []string {
 // resolved when the note is rendered. Unlike ExtractCustomEmojis it applies no
 // length limit.
 func CollectEmojiCodes(texts ...string) []string {
+	return Parser{}.CollectEmojiCodes(texts...)
+}
+
+// CollectEmojiCodes is the function CollectEmojiCodes with the options of p.
+func (p Parser) CollectEmojiCodes(texts ...string) []string {
 	var names uniqueStrings
 	for _, text := range texts {
-		walkNodes(Parse(text), func(n *Node) {
+		walkNodes(p.Parse(text), func(n *Node) {
 			if n.Type != NodeEmojiCode {
 				return
 			}

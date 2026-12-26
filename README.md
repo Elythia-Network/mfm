@@ -37,6 +37,7 @@ simple := mfm.ParseSimple("Name :custom_emoji:") // for user names and the like
 | `ParseWithNestLimit(input, n) []*Node` | `parse(input, { nestLimit: n })` | A negative `n` reads like 0; above `MaxNestLimit` (1000) it is lowered to 1000 |
 | `ParseSimple(input) []*Node` | `parseSimple(input)` | Unicode emoji, `:emoji:` and `<plain>` only |
 | `Node`, `NodeType`, `Node*` constants, `Text(s)` | `MfmNode`, `TEXT` | `Node` has `Type`, `Props` and `Children` with mfm-js's names |
+| `Parser{HasEmoji: f}` | — | `Parse`, `ParseSimple` and `CollectEmojiCodes` with a lookup of the existing emoji ([below](#emoji-codes-followed-by-a-letter-or-digit)) |
 | `CollectHashtags(texts...) []string` | `extract(parse(t), n => n.type === 'hashtag')` | Tags without `#`, in order, without duplicates |
 | `CollectEmojiCodes(texts...) []string` | `extract(parse(t), n => n.type === 'emojiCode')` | Names without `:`, in order, without duplicates |
 | `ExtractCustomEmojis(nodes) []string` | Misskey's `extractCustomEmojisFromMfm` | Same, skipping names longer than 100 UTF-16 code units |
@@ -158,6 +159,30 @@ must start and end a line, `**` children may span lines but `~~` ones may not,
 an unclosed decoration turns everything it read into text, and `*a*` is italic
 only when it follows neither an ASCII letter nor a digit.
 
+### Emoji codes followed by a letter or digit
+
+Like mfm-js, both parsers read `:blob:abc` as text, because the closing `:` is
+followed by an ASCII letter or digit. A caller that knows which custom emoji
+exist can pass a lookup, and then such a code is an emoji when all of these
+hold:
+
+- the lookup returns true for the name
+- the opening `:` is not preceded by an ASCII letter, a digit or `:`
+- the name has two or more characters and is not made of digits only
+
+so that `12:34:56` and `key:value:1` stay text whatever emoji exist. The lookup
+is not asked about codes that are not followed by a letter or digit, and
+without it the trees are mfm-js's.
+
+```go
+p := mfm.Parser{HasEmoji: func(name string) bool { return known[name] }}
+nodes := p.Parse(":blob:abc")
+```
+
+```ts
+const nodes = mfm.parse(':blob:abc', { hasEmoji: (name) => known.has(name) });
+```
+
 ## testdata
 
 Every JSON file in `testdata/` (written with one case per line) has the shape
@@ -187,6 +212,9 @@ optional `nestLimit`. `output` is mfm-js's result as JSON. `extract.json` holds
 | `unicode-emoji.json` | Every entry of @misskey-dev/emoji-data 17.1.0 alone, doubled, before a search button, without U+FE0F and with U+FE0E |
 | `differences.json` | Cases listed in `knownDifferences` |
 | `extract.json` | The extraction helpers |
+
+`emoji/lookup.json` is written by hand and holds the cases of the emoji lookup,
+which mfm-js does not have: `known` lists the names the lookup knows.
 
 To regenerate (needs Node.js 22 or later):
 

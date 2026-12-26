@@ -34,17 +34,50 @@ func Parse(input string) []*Node {
 	return ParseWithNestLimit(input, defaultNestLimit)
 }
 
+// Parser parses with options that mfm-js does not have. The zero value gives
+// the same results as the package functions.
+type Parser struct {
+	// HasEmoji reports whether a custom emoji with the name exists. It is asked
+	// only about a `:name:` directly followed by an ASCII letter or digit, which
+	// is plain text when HasEmoji is nil. Such a code is read as an emoji when
+	// all of these hold:
+	//
+	//   - HasEmoji returns true for the name
+	//   - the opening ":" is not preceded by an ASCII letter, a digit or ":"
+	//   - the name has two or more characters and is not made of digits only
+	//
+	// It must give the same answer for the same name during one parse, and may
+	// be called more than once for a name.
+	HasEmoji func(name string) bool
+}
+
+// Parse is the function Parse with the options of p.
+func (p Parser) Parse(input string) []*Node {
+	return p.parse(input, false, defaultNestLimit)
+}
+
+// ParseSimple is the function ParseSimple with the options of p.
+func (p Parser) ParseSimple(input string) []*Node {
+	return p.parse(input, true, defaultNestLimit)
+}
+
+// parse is the shared body of the parse functions.
+func (p Parser) parse(input string, simple bool, nestLimit int) []*Node {
+	// 不正なUTF-8はパーサの中でruneとbyteの長さが食い違い、sliceの範囲外で
+	// panicする(`"> \xff"`など)。JSON由来の入力は置き換え済みだが、DBや
+	// プラグインから来る文字列まで保証できないので入口で揃える
+	input = strings.ToValidUTF8(input, "\uFFFD")
+	s := newStateWithLimit(input, simple, nestLimit)
+	s.hasEmoji = p.HasEmoji
+	return nonNil(s.parseTop())
+}
+
 // ParseWithNestLimit is Parse with mfm-js's nestLimit option
 // (`mfm.parse(input, { nestLimit })`): constructs nested deeper than
 // nestLimit are read as plain text. A negative limit behaves like 0, and a
 // limit above MaxNestLimit is lowered to MaxNestLimit.
 func ParseWithNestLimit(input string, nestLimit int) []*Node {
-	nestLimit = clampNestLimit(nestLimit)
-	// 不正なUTF-8はパーサの中でruneとbyteの長さが食い違い、sliceの範囲外で
-	// panicする(`"> \xff"`など)。JSON由来の入力は置き換え済みだが、DBや
-	// プラグインから来る文字列まで保証できないので入口で揃える
-	input = strings.ToValidUTF8(input, "\uFFFD")
-	return nonNil(newStateWithLimit(input, false, nestLimit).parseTop())
+	return Parser{}.parse(input, false, clampNestLimit(nestLimit))
 }
 
 // nonNil returns nodes, or an empty slice instead of nil.
@@ -70,8 +103,7 @@ func clampNestLimit(n int) int { return min(max(n, 0), MaxNestLimit) }
 // Invalid UTF-8 is replaced with U+FFFD first. Like Parse, the result is never
 // nil.
 func ParseSimple(input string) []*Node {
-	input = strings.ToValidUTF8(input, "\uFFFD")
-	return nonNil(newState(input, true).parseTop())
+	return Parser{}.ParseSimple(input)
 }
 
 // state is the cursor of one parse over one source string. A quote body is
@@ -90,6 +122,7 @@ type state struct {
 	fullDepth int
 	memo      *memoTable
 	budget    *workBudget
+	hasEmoji  func(name string) bool // Parser.HasEmoji
 }
 
 // remaining returns the unread part of the source.

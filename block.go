@@ -107,7 +107,7 @@ func (s *state) tryQuote() *Node {
 	s.budget.used++
 	children := s.nest(body, func() []*Node {
 		// 中身は引用の深さ(nestの1段下)を最上位とするfullで読む
-		sub := &state{src: run.inner, pos: offset, depth: s.depth, fullDepth: s.depth, nestLimit: s.nestLimit, memo: run.table, budget: s.budget}
+		sub := &state{src: run.inner, pos: offset, depth: s.depth, fullDepth: s.depth, nestLimit: s.nestLimit, memo: run.table, budget: s.budget, hasEmoji: s.hasEmoji}
 		return sub.parseNodes(true)
 	})
 	s.pos = run.end

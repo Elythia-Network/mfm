@@ -83,8 +83,14 @@ describe('public API', () => {
 		expectTypeOf<mfm.MfmText>().toEqualTypeOf<mfmjs.MfmText>();
 		expectTypeOf<mfm.NodeType<'fn'>>().toEqualTypeOf<mfmjs.NodeType<'fn'>>();
 		expectTypeOf<mfm.NodeType<'quote'>>().toEqualTypeOf<mfmjs.NodeType<'quote'>>();
-		expectTypeOf(mfm.parse).toEqualTypeOf(mfmjs.parse);
-		expectTypeOf(mfm.parseSimple).toEqualTypeOf(mfmjs.parseSimple);
+		// parseとparseSimpleは、mfm-jsに無いhasEmojiの分だけ引数が広い。mfm-jsの型の
+		// 場所へそのまま渡せることと、足した分のほかは同じことを見る。
+		expectTypeOf(mfm.parse).toExtend<typeof mfmjs.parse>();
+		expectTypeOf(mfm.parse).returns.toEqualTypeOf<mfmjs.MfmNode[]>();
+		expectTypeOf(mfm.parse).parameters.toEqualTypeOf<[string, (NonNullable<Parameters<typeof mfmjs.parse>[1]> & mfm.EmojiOptions)?]>();
+		expectTypeOf(mfm.parseSimple).toExtend<typeof mfmjs.parseSimple>();
+		expectTypeOf(mfm.parseSimple).returns.toEqualTypeOf<mfmjs.MfmSimpleNode[]>();
+		expectTypeOf(mfm.parseSimple).parameters.toEqualTypeOf<[string, mfm.EmojiOptions?]>();
 		expectTypeOf(mfm.toString).toEqualTypeOf(mfmjs.toString);
 		expectTypeOf(mfm.inspect).toEqualTypeOf(mfmjs.inspect);
 		expectTypeOf(mfm.extract).toEqualTypeOf(mfmjs.extract);

@@ -520,8 +520,8 @@ func (s *state) hashtagItem(i, depth int, top bool) (int, bool) {
 }
 
 // tryEmojiCode reads mfm-js's emojiCode `:name:` with a name of ASCII
-// letters, digits and "_+-". The closing ":" must not be followed by an ASCII
-// letter or digit.
+// letters, digits and "_+-". When the closing ":" is followed by an ASCII letter
+// or digit, it is an emoji only as Parser.HasEmoji describes.
 func (s *state) tryEmojiCode() *Node {
 	if s.peek() != ':' {
 		return nil
@@ -540,11 +540,31 @@ func (s *state) tryEmojiCode() *Node {
 		return nil
 	}
 	// 閉じの直後が英数字なら絵文字にしない(mfm-jsの`alt([lineEnd, side])`)。
-	if end+1 < len(s.src) && isAlphanumeric(rune(s.src[end+1])) {
+	// 絵文字があるかを答えられる呼び出し側のときだけ、あると分かった名前を絵文字にする。
+	if end+1 < len(s.src) && isAlphanumeric(rune(s.src[end+1])) && !s.knownEmoji(start, end) {
 		return nil
 	}
 	s.pos = end + 1
 	return withProp(NodeEmojiCode, "name", s.src[start:end])
+}
+
+// knownEmoji reports whether the emoji code whose name is src[start:end] may be
+// directly followed by an ASCII letter or digit (Parser.HasEmoji).
+//
+// 時刻(`12:34:56`)や`key:value:1`のような`:`の多い書き方を絵文字に化けさせないよう、
+// 開始の`:`が前の語や`:`に続くもの、1文字の名前、数字だけの名前は、絵文字が
+// あっても文字のままにする。結果は位置だけで決まるので、メモの表と矛盾しない。
+func (s *state) knownEmoji(start, end int) bool {
+	if s.hasEmoji == nil || end-start < 2 {
+		return false
+	}
+	if start >= 2 {
+		if c := s.src[start-2]; c == ':' || isAlphanumeric(rune(c)) {
+			return false
+		}
+	}
+	name := s.src[start:end]
+	return strings.Trim(name, "0123456789") != "" && s.hasEmoji(name)
 }
 
 // tryURL reads mfm-js's url: "http://" or "https://" and url characters with
