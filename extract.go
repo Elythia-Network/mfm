@@ -36,9 +36,14 @@ func (u *uniqueStrings) add(s string) {
 // link label or a mention is not a hashtag, unlike with a flat regex scan.
 // Case folding and length limits are left to the caller.
 func CollectHashtags(texts ...string) []string {
+	return Parser{}.CollectHashtags(texts...)
+}
+
+// CollectHashtags is the function CollectHashtags with the options of p.
+func (p Parser) CollectHashtags(texts ...string) []string {
 	var tags uniqueStrings
 	for _, text := range texts {
-		walkNodes(Parse(text), func(n *Node) {
+		walkNodes(p.Parse(text), func(n *Node) {
 			if n.Type != NodeHashtag {
 				return
 			}

@@ -59,3 +59,11 @@ func TestParser_CollectEmojiCodes(t *testing.T) {
 	assert.Equal(t, []string{"blob", "cat"}, p.CollectEmojiCodes(":blob:a :memo:b", ":cat: :blob:"))
 	assert.Equal(t, []string{"cat", "blob"}, CollectEmojiCodes(":blob:a :memo:b", ":cat: :blob:"))
 }
+
+// An emoji read with the lookup can turn the text after it into a URL, whose
+// "#" is then not a hashtag.
+func TestParser_CollectHashtags(t *testing.T) {
+	p := Parser{HasEmoji: func(name string) bool { return name == "blob" }}
+	assert.Equal(t, []string{"b"}, p.CollectHashtags(":blob:https://example.com/#a", "#b"))
+	assert.Equal(t, []string{"a", "b"}, CollectHashtags(":blob:https://example.com/#a", "#b"))
+}
