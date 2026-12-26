@@ -26,7 +26,8 @@ later or a browser that supports ES2022; on Node.js versions that can
 ## Replacing mfm-js
 
 Every export of mfm-js 0.26.0 is exported under the same name with the same
-type: `parse(input, { nestLimit })`, `parseSimple`, `toString`, `inspect`,
+type, apart from the added `hasEmoji` option: `parse(input, { nestLimit })`,
+`parseSimple`, `toString`, `inspect`,
 `extract`, `isMfmBlock`, the node types (`MfmNode`, `MfmBlock`, `MfmInline`,
 `MfmSimpleNode`, `MfmText`, ... and `NodeType`) and the node constructors
 (`TEXT`, `BOLD`, `N_URL`, ...). Replacing the import is enough:
@@ -66,6 +67,21 @@ mfm-js 0.26.0 in the tests. The differences:
    most about 11 MB in total (about 4 MB more than parsing plain text).
    Callers that parse untrusted input should cap its length (Misskey limits
    a note to 3,000 characters).
+
+`parse` and `parseSimple` also take `hasEmoji`, a lookup that mfm-js does not
+have. With it, `:name:` directly followed by an ASCII letter or digit is an
+emoji when the lookup knows the name:
+
+```ts
+mfm.parse(':blob:abc'); // text, like mfm-js
+mfm.parse(':blob:abc', { hasEmoji: (name) => known.has(name) }); // emojiCode and text
+```
+
+The opening `:` must not follow an ASCII letter, a digit or `:`, and the name
+must have two or more characters and not be made of digits only, so `12:34:56`
+and `key:value:1` stay text. Because `parseSimple` has this second parameter,
+write `texts.map((s) => mfm.parseSimple(s))` rather than
+`texts.map(mfm.parseSimple)`, which TypeScript rejects.
 
 Strings are handled like mfm-js: positions are UTF-16 code units, and a lone
 surrogate is kept as a character. `nestLimit` is read the way mfm-js

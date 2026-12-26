@@ -50,20 +50,23 @@ export function normalizeNestLimit(n: unknown): number {
 	return Math.min(Math.max(v, 0), MAX_NEST_LIMIT);
 }
 
+/** The type of the hasEmoji option of parse and parseSimple. */
+export type HasEmoji = (name: string) => boolean;
+
 /** Parses input with the full parser (mfm-js's parse). */
-export function parseFull(input: string, nestLimit?: number): MfmNode[] {
-	return newState(input, false, normalizeNestLimit(nestLimit)).parseNodes(true);
+export function parseFull(input: string, nestLimit?: number, hasEmoji?: HasEmoji): MfmNode[] {
+	return newState(input, false, normalizeNestLimit(nestLimit), hasEmoji).parseNodes(true);
 }
 
 /** Parses input with the simple parser (mfm-js's parseSimple). */
-export function parseSimpleTree(input: string): MfmSimpleNode[] {
-	return newState(input, true, DEFAULT_NEST_LIMIT).parseNodes(true) as MfmSimpleNode[];
+export function parseSimpleTree(input: string, hasEmoji?: HasEmoji): MfmSimpleNode[] {
+	return newState(input, true, DEFAULT_NEST_LIMIT, hasEmoji).parseNodes(true) as MfmSimpleNode[];
 }
 
 /** Returns the state for parsing src from the start, with a fresh memo and budget. */
-export function newState(src: string, simple: boolean, nestLimit: number): State {
+export function newState(src: string, simple: boolean, nestLimit: number, hasEmoji?: HasEmoji): State {
 	const budget = newBudget(src.length);
-	return new State(src, 0, 0, 0, nestLimit, simple, new MemoTable(src.length, nestLimit, budget), budget);
+	return new State(src, 0, 0, 0, nestLimit, simple, new MemoTable(src.length, nestLimit, budget), budget, hasEmoji);
 }
 
 // 先頭のコードユニットで絵文字になり得るかを引く表。
@@ -282,8 +285,9 @@ export class State {
 	inLink = false;
 	readonly memo: MemoTable;
 	readonly budget: WorkBudget;
+	readonly hasEmoji: HasEmoji | undefined;
 
-	constructor(src: string, pos: number, depth: number, fullDepth: number, nestLimit: number, simple: boolean, memo: MemoTable, budget: WorkBudget) {
+	constructor(src: string, pos: number, depth: number, fullDepth: number, nestLimit: number, simple: boolean, memo: MemoTable, budget: WorkBudget, hasEmoji: HasEmoji | undefined) {
 		this.src = src;
 		this.len = src.length;
 		this.pos = pos;
@@ -293,6 +297,7 @@ export class State {
 		this.simple = simple;
 		this.memo = memo;
 		this.budget = budget;
+		this.hasEmoji = hasEmoji;
 	}
 
 	advance(n: number): void {
@@ -735,7 +740,7 @@ export class State {
 			children = [TEXT(body)];
 		} else {
 			// 中身は引用の深さ(nestの1段下)を最上位とするfullで読む
-			const sub = new State(run.inner, offset, this.depth, this.depth, this.nestLimit, false, run.table!, this.budget);
+			const sub = new State(run.inner, offset, this.depth, this.depth, this.nestLimit, false, run.table!, this.budget, this.hasEmoji);
 			children = sub.parseNodes(true);
 		}
 		this.depth--;
@@ -1264,9 +1269,27 @@ export class State {
 		while (end < this.len && isEmojiName(src.charCodeAt(end))) end++;
 		this.budget.used += end - start;
 		if (end === start || end >= this.len || src.charCodeAt(end) !== 0x3a) return null;
-		if (end + 1 < this.len && isAlnum(src.charCodeAt(end + 1))) return null;
+		if (end + 1 < this.len && isAlnum(src.charCodeAt(end + 1)) && !this.knownEmoji(start, end)) return null;
 		this.pos = end + 1;
 		return EMOJI_CODE(src.slice(start, end));
+	}
+
+	/**
+	 * Reports whether the emoji code whose name is src[start:end] may be
+	 * directly followed by an ASCII letter or digit (the hasEmoji option).
+	 *
+	 * 条件と理由はGo版のknownEmojiと同じ。
+	 */
+	knownEmoji(start: number, end: number): boolean {
+		// thisのメソッドとして呼ぶと、呼び出し側の関数に解析器の内部のStateがthisで渡る。
+		const { hasEmoji } = this;
+		if (hasEmoji == null || end - start < 2) return false;
+		if (start >= 2) {
+			const c = this.src.charCodeAt(start - 2);
+			if (c === 0x3a || isAlnum(c)) return false;
+		}
+		const name = this.src.slice(start, end);
+		return !/^[0-9]+$/.test(name) && hasEmoji(name);
 	}
 
 	/** mfm-js's url. */

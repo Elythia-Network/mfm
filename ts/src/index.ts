@@ -6,6 +6,7 @@
  */
 
 export { parse, parseSimple, toString, inspect, extract } from './api.js';
+export type { EmojiOptions } from './api.js';
 export {
 	isMfmBlock,
 	QUOTE,

@@ -2,23 +2,45 @@ import { isMfmBlock, TEXT } from './node.js';
 import type { MfmNode, MfmSimpleNode } from './node.js';
 import { parseFull, parseSimpleTree } from './internal/parser.js';
 
+/** Options of `parse` and `parseSimple` that mfm-js does not have. */
+export interface EmojiOptions {
+	/**
+	 * Reports whether a custom emoji with the name exists. It is asked only about
+	 * a `:name:` directly followed by an ASCII letter or digit, which is plain
+	 * text without this option. Such a code is read as an emoji when all of these
+	 * hold:
+	 *
+	 * - `hasEmoji` returns true for the name
+	 * - the opening `:` is not preceded by an ASCII letter, a digit or `:`
+	 * - the name has two or more characters and is not made of digits only
+	 *
+	 * It must give the same answer for the same name during one parse, and may be
+	 * called more than once for a name.
+	 */
+	hasEmoji?: ((name: string) => boolean) | undefined;
+}
+
 /**
  * Parses MFM with every construct, like mfm-js's `parse`.
  *
  * Constructs nested deeper than `opts.nestLimit` (default 20) are read as
  * text. The limit is lowered to 500 when it is larger, because nesting is
  * read by recursion.
+ *
+ * `opts.hasEmoji` is not in mfm-js; see {@link EmojiOptions}.
  */
-export function parse(input: string, opts: Partial<{ nestLimit: number }> = {}): MfmNode[] {
-	return parseFull(input, opts.nestLimit);
+export function parse(input: string, opts: Partial<{ nestLimit: number }> & EmojiOptions = {}): MfmNode[] {
+	return parseFull(input, opts.nestLimit, opts.hasEmoji);
 }
 
 /**
  * Parses only Unicode emoji, custom emoji codes and `<plain>`, like mfm-js's
  * `parseSimple`. It is meant for short texts such as user names.
+ *
+ * `opts.hasEmoji` is not in mfm-js; see {@link EmojiOptions}.
  */
-export function parseSimple(input: string): MfmSimpleNode[] {
-	return parseSimpleTree(input);
+export function parseSimple(input: string, opts: EmojiOptions = {}): MfmSimpleNode[] {
+	return parseSimpleTree(input, opts?.hasEmoji);
 }
 
 /** Renders a tree, or a single node, back into MFM, like mfm-js's `toString`. */
