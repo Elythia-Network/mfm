@@ -37,7 +37,7 @@ simple := mfm.ParseSimple("Name :custom_emoji:") // for user names and the like
 | `ParseWithNestLimit(input, n) []*Node` | `parse(input, { nestLimit: n })` | A negative `n` reads like 0; above `MaxNestLimit` (1000) it is lowered to 1000 |
 | `ParseSimple(input) []*Node` | `parseSimple(input)` | Unicode emoji, `:emoji:` and `<plain>` only |
 | `Node`, `NodeType`, `Node*` constants, `Text(s)` | `MfmNode`, `TEXT` | `Node` has `Type`, `Props` and `Children` with mfm-js's names |
-| `Parser{HasEmoji: f}` | — | `Parse`, `ParseSimple` and `CollectEmojiCodes` with a lookup of the existing emoji ([below](#emoji-codes-followed-by-a-letter-or-digit)) |
+| `Parser{HasEmoji: f}` | — | `Parse`, `ParseSimple`, `CollectHashtags` and `CollectEmojiCodes` with a lookup of the existing emoji ([below](#emoji-codes-followed-by-a-letter-or-digit)) |
 | `CollectHashtags(texts...) []string` | `extract(parse(t), n => n.type === 'hashtag')` | Tags without `#`, in order, without duplicates |
 | `CollectEmojiCodes(texts...) []string` | `extract(parse(t), n => n.type === 'emojiCode')` | Names without `:`, in order, without duplicates |
 | `ExtractCustomEmojis(nodes) []string` | Misskey's `extractCustomEmojisFromMfm` | Same, skipping names longer than 100 UTF-16 code units |
